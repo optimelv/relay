@@ -1,0 +1,40 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "base-nova",
+  "rsc": false,
+  "tsx": true,
+  "iconLibrary": "lucide",
+  "tailwind": {
+    "config": "",
+    "css": "src/styles.css",
+    "baseColor": "neutral",
+    "cssVariables": true,
+    "prefix": ""
+  },
+  "aliases": {
+    "components": "@/components",
+    "ui": "@/components/ui",
+    "utils": "@/lib/utils",
+    "lib": "@/lib",
+    "hooks": "@/hooks"
+  },
+  "registries": {
+    "@affectui": "https://www.affectui.com/r/{name}.json",
+    "@ariseui": "https://ariseui.vercel.app/r/{name}.json",
+    "@atelier": "https://www.atelier-ui.com/r/{name}.json",
+    "@beui": "https://beui.dev/r/{name}.json",
+    "@cult-ui": "https://www.cult-ui.com/r/{name}.json",
+    "@editorcn": "https://www.rtecn.space/r/{name}.json",
+    "@evilcharts": "https://evilcharts.com/r/{name}.json",
+    "@mcpcn": "https://www.mcpcn.dev/r/{name}.json",
+    "@obsidianui": "https://www.obsidianui.dev/r/{name}.json",
+    "@pdfcn": "https://www.pdfcn.dev/r/{name}.json",
+    "@pixel-perfect": "https://www.pixel-perfect.space/r/{name}.json",
+    "@spectrumui": "https://ui.spectrumhq.in/r/{name}.json",
+    "@termcn": "https://www.termcn.dev/r/{name}.json",
+    "@uiarc": "https://uiarc.dev/r/{name}.json",
+    "@uselayouts": "https://uselayouts.com/r/{name}.json",
+    "@watermelon": "https://registry.watermelon.sh/r/{name}.json",
+    "@xevrion": "https://lab.xevrion.dev/r/{name}.json"
+  }
+}

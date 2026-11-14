@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { transformSync } from 'esbuild';
+
+const source = await readFile(new URL('../src/components/ReviewDialog.tsx', import.meta.url), 'utf8');
+const start = source.indexOf('  const disclosureBlocked');
+const end = source.indexOf('  return <Dialog', start);
+assert(start >= 0 && end > start, 'Review presentation logic must remain available for this check.');
+const body = source.slice(start, end);
+const js = transformSync(`function classify(plan) { ${body}\nreturn { disclosureBlocked, accountNotes: accountNotes.map(accountNote), warnings }; }`, { loader: 'ts' }).code;
+const classify = new Function(`${js}; return classify;`)();
+
+const policy = 'Authorization policy: on installation.';
+const documents = 'Required privacy or terms documents are unavailable. Install and manage this plugin in Codex to complete its required installation disclosure.';
+const risks = ['1 native hooks may execute commands.', '1 apps and 0 app templates may require account authorization.', '1 MCP servers expose external tools.', '1 scheduled tasks may run automatically.'];
+const plan = { kind: 'remove', canApply: false, accountDetails: { requiresInstallationDisclosure: true }, warnings: [policy, documents, ...risks] };
+const removal = classify(plan);
+assert.equal(removal.disclosureBlocked, true);
+assert.deepEqual(removal.warnings, risks);
+assert.equal(removal.accountNotes.length, 2);
+assert.equal(removal.accountNotes[0], policy);
+assert.match(removal.accountNotes[1], /Manage or remove/);
+assert.doesNotMatch(removal.accountNotes[1], /Install and manage/);
+assert.match(classify({ ...plan, kind: 'plugin' }).accountNotes[1], /Install and manage/);
+assert.equal(classify({ ...plan, canApply: true }).disclosureBlocked, false);
+const ordinary = classify({ ...plan, accountDetails: undefined });
+assert.deepEqual(ordinary.warnings, plan.warnings);
+assert.deepEqual(ordinary.accountNotes, []);
+assert.equal(classify(null).disclosureBlocked, false);
+assert.match(source, /removal \? 'Codex must handle the required disclosure when restoring this plugin\. Manage or remove it in Codex\.'/);
+assert.match(source, /warnings\.map\(warning => <p key=\{warning\}><WarningIcon/);
+assert.match(source, /Account change details<\/summary>\{accountNotes\.map/);
+console.log('Review presentation self-check passed: disclosure blocker, action-specific wording, retained account details, visible capability risks, unchanged non-account warnings.');
+
+const appSource = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const libraryStart = appSource.indexOf('  const short', appSource.indexOf('function LibraryWarnings('));
+const libraryEnd = appSource.indexOf('  return <div', libraryStart);
+assert(libraryStart >= 0 && libraryEnd > libraryStart);
+const libraryJs = transformSync(`function summarize(warnings) { ${appSource.slice(libraryStart, libraryEnd)} return summary; }`, { loader: 'ts' }).code;
+const summarize = new Function('count', `${libraryJs}; return summarize;`)((number, noun) => `${number} ${noun}s`);
+const unknown = 'Some installed Codex account plugin files were verified locally, but native skill visibility could not be confirmed. Their per-skill enabled state is unknown.';
+assert.equal(summarize([unknown]), 'Some skill availability is unknown');
+assert.equal(summarize(['Codex account inventory unavailable.']), 'Codex account inventory unavailable.');
+assert.equal(summarize([unknown, 'Codex account inventory unavailable.']), '2 scan notes');
+assert.equal(summarize(['Unrelated long operational warning. '.repeat(5)]), 'Library status needs attention');
+assert.match(appSource, /summary>\{summary\}<\/summary><div>\{warnings\.map/);
+console.log('Library warning summary self-check passed: exact lone visibility note, retained diagnostics and other operational warnings.');

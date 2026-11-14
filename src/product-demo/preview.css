@@ -1,0 +1,17 @@
+.relay-demo-page { position: absolute; inset: 0; overflow: auto; padding: 24px 32px 32px; background: var(--canvas); }
+.relay-demo-heading, .relay-demo-transport { max-width: 1000px; margin-inline: auto; }
+.relay-demo-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.relay-demo-heading img { width: 25px; height: 25px; }
+.relay-demo-heading h1 { font-size: 20px; font-weight: 550; letter-spacing: -.02em; margin: 0; }
+.relay-demo-frame { display: block; width: 100%; max-width: 1000px; height: 508px; margin-inline: auto; border: 0; background: var(--canvas); }
+.relay-demo-transport { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 20px; }
+.relay-demo-transport p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.relay-demo-controls { display: flex; gap: 8px; flex: none; }
+.relay-demo-controls .button:first-child { min-width: 91px; }
+.relay-demo-error { color: var(--danger); }
+.relay-product-demo > .ss-fit { margin-inline: auto; }
+@media (max-width: 620px) {
+  .relay-demo-page { padding: 20px 16px 28px; }
+  .relay-demo-frame { height: 358px; }
+  .relay-demo-transport { align-items: flex-start; flex-direction: column; padding-top: 16px; }
+}

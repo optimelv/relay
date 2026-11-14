@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+resources="${0%/*}"
+export ELECTRON_RUN_AS_NODE=1
+exec "$resources/../MacOS/Relay" "$resources/app.asar.unpacked/.electron/mcp.cjs" "$@"

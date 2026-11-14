@@ -1,0 +1,1112 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-10-13",
+  "purpose": "Development-time source discovery for Codex and Claude Code; not an end-user component catalog or permission to install everything.",
+  "counts": {
+    "suppliedComponentSources": 27,
+    "additionalAuditedLabsProjects": 3,
+    "componentCatalogEntries": 30,
+    "explicitConfiguredRegistries": 17,
+    "builtInRegistries": 1,
+    "nativeSearchableRegistries": 18,
+    "publicPermissiveItemSourceWithBrokenCatalog": 1,
+    "packageOnlySources": 2,
+    "referenceOnlyComponentSources": 9,
+    "restrictedMixedOrPerItemSources": 6,
+    "optionalDesignReferences": 6
+  },
+  "selectionPolicy": [
+    "Reuse src/components/ui first and preserve UI_DESIGN.md and src/styles.css.",
+    "Search verified configured registries with shadcn MCP or npx shadcn@latest search; use the exact selected namespace.",
+    "Only free public MIT/Apache/BSD-compatible code may be selected; references do not authorize copying.",
+    "Before copying inspect complete item files, npm and registry dependencies, license, assets, target paths, hooks and any agent-skill writes.",
+    "Skip paid/pro/token-gated items and all restricted or unknown-license portions. A configured namespace can still list Pro metadata.",
+    "Preview with CLI view and add --dry-run/--diff before a justified selective installation; no bulk installs, preset replacement or theme replacement.",
+    "Record copied code origin, license and applicable notices in THIRD_PARTY_NOTICES.md.",
+    "Verify the changed real flow, accessibility, reduced motion and dependencies when a component is eventually used."
+  ],
+  "discovery": {
+    "allConfigured": "npx shadcn@latest search --limit 100 --json",
+    "focusedExample": "npx shadcn@latest search @spectrumui -q diff --json",
+    "inspectionExample": "npx shadcn@latest view @spectrumui/diff-view",
+    "mcp": [
+      "get_project_registries",
+      "search_items_in_registries",
+      "view_items_in_registries"
+    ],
+    "pagination": "The omitted-namespace command searches 17 explicitly configured registries; query @shadcn explicitly for the built-in source. Use --offset/--limit or MCP offset/limit; totals include utilities, themes, examples and blocks, not unique audited components.",
+    "evidence": "artifacts/component-sources-2026-10-11.json",
+    "builtInExample": "npx shadcn@latest search @shadcn -q dialog --json"
+  },
+  "sources": [
+    {
+      "id": "shadcn",
+      "name": "shadcn/ui",
+      "url": "https://ui.shadcn.com/",
+      "access": "native",
+      "sourceUrl": "https://github.com/shadcn-ui/ui",
+      "docsUrl": "https://ui.shadcn.com/docs/directory",
+      "agentDocs": [],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/shadcn-ui/ui/blob/main/LICENSE.md"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Form controls",
+        "dialog",
+        "sheet",
+        "command",
+        "table",
+        "navigation"
+      ],
+      "caveats": [
+        "Built-in registry. Keep base-nova and Base UI; do not overwrite preset or globals."
+      ],
+      "registry": {
+        "namespace": "@shadcn",
+        "configured": "built_in",
+        "status": "native_builtin",
+        "urlTemplate": null
+      }
+    },
+    {
+      "id": "pdfcn",
+      "name": "pdfcn",
+      "url": "https://www.pdfcn.dev/",
+      "access": "native",
+      "sourceUrl": "https://github.com/shadcn-labs/pdfcn",
+      "docsUrl": "https://www.pdfcn.dev/docs/registry",
+      "agentDocs": [
+        "https://www.pdfcn.dev/llms.txt"
+      ],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/shadcn-labs/pdfcn/blob/main/LICENSE"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "PDF audit reports",
+        "tables",
+        "document blocks"
+      ],
+      "caveats": [
+        "Takumi/Forme renderers; separate from browser UI. No export feature is installed."
+      ],
+      "registry": {
+        "namespace": "@pdfcn",
+        "configured": true,
+        "status": "search_verified",
+        "urlTemplate": "https://www.pdfcn.dev/r/{name}.json",
+        "indexUrl": "https://www.pdfcn.dev/r/registry.json",
+        "indexedItems": 101,
+        "sampleItem": "takumi/text",
+        "sampleUrl": "https://www.pdfcn.dev/r/takumi/text.json",
+        "cliSearchExitCode": 0
+      }
+    },
+    {
+      "id": "shadcn-labs",
+      "name": "Shadcn Labs",
+      "url": "https://www.shadcn-labs.com/",
+      "access": "collection",
+      "sourceUrl": null,
+      "docsUrl": "https://www.shadcn-labs.com/",
+      "agentDocs": [],
+      "license": {
+        "status": "not_applicable",
+        "spdx": null,
+        "evidence": [],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Discover independent projects"
+      ],
+      "caveats": [
+        "No umbrella component license: check each project. pdfcn, mcpcn, termcn and editorcn are audited separately below."
+      ],
+      "registry": null
+    },
+    {
+      "id": "obsidianui",
+      "name": "ObsidianUI",
+      "url": "https://www.obsidianui.dev/",
+      "access": "native",
+      "sourceUrl": "https://github.com/Atharvsinh-codez/ObsidianUI",
+      "docsUrl": "https://www.obsidianui.dev/docs/draggable-marquee",
+      "agentDocs": [],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/Atharvsinh-codez/ObsidianUI/blob/main/LICENSE"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Draggable marquee",
+        "galleries",
+        "workspace blocks"
+      ],
+      "caveats": [
+        "Sample requires GSAP. Assets, accessibility and reduced motion need individual review."
+      ],
+      "registry": {
+        "namespace": "@obsidianui",
+        "configured": true,
+        "status": "search_verified",
+        "urlTemplate": "https://www.obsidianui.dev/r/{name}.json",
+        "indexUrl": "https://www.obsidianui.dev/r/registry.json",
+        "indexedItems": 75,
+        "sampleItem": "draggable-marquee",
+        "sampleUrl": "https://www.obsidianui.dev/r/draggable-marquee.json",
+        "cliSearchExitCode": 0
+      }
+    },
+    {
+      "id": "pixel-perfect",
+      "name": "Pixel Perfect",
+      "url": "https://www.pixel-perfect.space/",
+      "access": "native",
+      "sourceUrl": "https://github.com/vansh-nagar/Pixel-Perfect",
+      "docsUrl": "https://www.pixel-perfect.space/",
+      "agentDocs": [],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/vansh-nagar/Pixel-Perfect/blob/main/LICENSE"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Buttons",
+        "reveal effects",
+        "SVG and motion details"
+      ],
+      "caveats": [
+        "Sample requires GSAP. Check upstream attribution for borrowed examples and dependencies separately."
+      ],
+      "registry": {
+        "namespace": "@pixel-perfect",
+        "configured": true,
+        "status": "search_verified",
+        "urlTemplate": "https://www.pixel-perfect.space/r/{name}.json",
+        "indexUrl": "https://www.pixel-perfect.space/r/registry.json",
+        "indexedItems": 301,
+        "sampleItem": "3d-button",
+        "sampleUrl": "https://www.pixel-perfect.space/r/3d-button.json",
+        "cliSearchExitCode": 0
+      }
+    },
+    {
+      "id": "xevrion",
+      "name": "Xevrion UI Lab",
+      "url": "https://lab.xevrion.dev/",
+      "access": "native",
+      "sourceUrl": "https://github.com/xevrion/ui-lab",
+      "docsUrl": "https://lab.xevrion.dev/",
+      "agentDocs": [
+        "https://lab.xevrion.dev/llms.txt"
+      ],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/xevrion/ui-lab/blob/main/LICENSE"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Autosave status",
+        "activity timeline",
+        "small interactions"
+      ],
+      "caveats": [
+        "Motion dependencies; adapt tokens and interaction to Relay."
+      ],
+      "registry": {
+        "namespace": "@xevrion",
+        "configured": true,
+        "status": "search_verified",
+        "urlTemplate": "https://lab.xevrion.dev/r/{name}.json",
+        "indexUrl": "https://lab.xevrion.dev/r/registry.json",
+        "indexedItems": 204,
+        "sampleItem": "autosave-status",
+        "sampleUrl": "https://lab.xevrion.dev/r/autosave-status.json",
+        "cliSearchExitCode": 0
+      }
+    },
+    {
+      "id": "rare-ui",
+      "name": "Rare UI",
+      "url": "https://www.rareui.com/",
+      "access": "restricted",
+      "sourceUrl": "https://github.com/swamimalode07/rare-ui",
+      "docsUrl": "https://www.rareui.com/",
+      "agentDocs": [],
+      "license": {
+        "status": "restricted_or_mixed",
+        "spdx": "NOASSERTION",
+        "evidence": [
+          "https://github.com/swamimalode07/rare-ui/blob/main/LICENSE"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Folder motion",
+        "distinctive interaction references"
+      ],
+      "caveats": [
+        "MIT text is modified by Commons Clause and visible attribution. Not unrestricted MIT; reference only."
+      ],
+      "registry": null
+    },
+    {
+      "id": "arise-ui",
+      "name": "Arise UI",
+      "url": "https://ariseui.vercel.app/",
+      "access": "native",
+      "sourceUrl": "https://github.com/amitgajare2/ariseui",
+      "docsUrl": "https://ariseui.vercel.app/",
+      "agentDocs": [
+        "https://ariseui.vercel.app/llms.txt"
+      ],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/Amitgajare2/ariseui/blob/main/LICENSE"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Prompt card",
+        "code block",
+        "sidebar and folder patterns"
+      ],
+      "caveats": [
+        "Upstream documents GitHub-native CLI addresses. Project alias points to verified public items; inspect GitHub registry dependency snapshots."
+      ],
+      "registry": {
+        "namespace": "@ariseui",
+        "configured": true,
+        "status": "search_verified",
+        "urlTemplate": "https://ariseui.vercel.app/r/{name}.json",
+        "indexUrl": "https://ariseui.vercel.app/r/registry.json",
+        "indexedItems": 22,
+        "sampleItem": "prompt-card",
+        "sampleUrl": "https://ariseui.vercel.app/r/prompt-card.json",
+        "cliSearchExitCode": 0
+      }
+    },
+    {
+      "id": "spectrum-ui",
+      "name": "Spectrum UI",
+      "url": "https://ui.spectrumhq.in/",
+      "access": "native",
+      "sourceUrl": "https://github.com/arihantcodes/spectrum-ui",
+      "docsUrl": "https://ui.spectrumhq.in/",
+      "agentDocs": [
+        "https://ui.spectrumhq.in/llms.txt"
+      ],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "Apache-2.0",
+        "evidence": [
+          "https://github.com/arihantcodes/spectrum-ui/blob/main/LICENSE"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Diff view",
+        "approval card",
+        "agent plan",
+        "forms and blocks"
+      ],
+      "caveats": [
+        "Apache-2.0; retain license, applicable notices and modification notices. Some items use Radix or Next.js; preserve Base UI."
+      ],
+      "registry": {
+        "namespace": "@spectrumui",
+        "configured": true,
+        "status": "search_verified",
+        "urlTemplate": "https://ui.spectrumhq.in/r/{name}.json",
+        "indexUrl": "https://ui.spectrumhq.in/r/registry.json",
+        "indexedItems": 315,
+        "sampleItem": "diff-view",
+        "sampleUrl": "https://ui.spectrumhq.in/r/diff-view.json",
+        "cliSearchExitCode": 0
+      }
+    },
+    {
+      "id": "evilcharts",
+      "name": "EvilCharts",
+      "url": "https://evilcharts.com/",
+      "access": "native",
+      "sourceUrl": "https://github.com/legions-developer/evilcharts",
+      "docsUrl": "https://evilcharts.com/",
+      "agentDocs": [
+        "https://evilcharts.com/llms.txt"
+      ],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/legions-developer/evilcharts/blob/main/LICENSE"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Activity and change visualizations",
+        "chart composition"
+      ],
+      "caveats": [
+        "Choose Recharts or ECharts deliberately; no chart dependency installed."
+      ],
+      "registry": {
+        "namespace": "@evilcharts",
+        "configured": true,
+        "status": "search_verified",
+        "urlTemplate": "https://evilcharts.com/r/{name}.json",
+        "indexUrl": "https://evilcharts.com/r/registry.json",
+        "indexedItems": 279,
+        "sampleItem": "recharts-area-chart",
+        "sampleUrl": "https://evilcharts.com/r/recharts-area-chart.json",
+        "cliSearchExitCode": 0
+      }
+    },
+    {
+      "id": "originkit",
+      "name": "Originkit",
+      "url": "https://www.originkit.dev/",
+      "access": "restricted",
+      "sourceUrl": null,
+      "docsUrl": "https://www.originkit.dev/docs/licensing",
+      "agentDocs": [],
+      "license": {
+        "status": "restricted_or_mixed",
+        "spdx": null,
+        "evidence": [
+          "https://www.originkit.dev/docs/licensing"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Workflow and product block references"
+      ],
+      "caveats": [
+        "This domain has custom component terms with redistribution restrictions and a separate account/API flow. A similarly named MIT repository does not establish this catalog license."
+      ],
+      "registry": null
+    },
+    {
+      "id": "atelier-ui",
+      "name": "Atelier UI",
+      "url": "https://www.atelier-ui.com/",
+      "access": "native",
+      "sourceUrl": "https://github.com/whatisjery/atelier-ui",
+      "docsUrl": "https://www.atelier-ui.com/license",
+      "agentDocs": [
+        "https://www.atelier-ui.com/llms.txt"
+      ],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/whatisjery/atelier-ui/blob/main/LICENSE.md"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Text and cursor effects",
+        "shared WebGL system"
+      ],
+      "caveats": [
+        "Free MIT only; skip meta.pro=true. Registry dependencies include agent-rules writing .agents/skills and .claude/skills. Inspect all destinations; no automatic skill import. WebGL/Lenis foundations may alter global behavior."
+      ],
+      "registry": {
+        "namespace": "@atelier",
+        "configured": true,
+        "status": "search_verified",
+        "urlTemplate": "https://www.atelier-ui.com/r/{name}.json",
+        "indexUrl": "https://www.atelier-ui.com/r/registry.json",
+        "indexedItems": 51,
+        "sampleItem": "text-scramble",
+        "sampleUrl": "https://www.atelier-ui.com/r/text-scramble.json",
+        "cliSearchExitCode": 0
+      }
+    },
+    {
+      "id": "sora-ui",
+      "name": "Sora UI",
+      "url": "https://ui.soralabs.studio/catalog",
+      "access": "mixed_license",
+      "sourceUrl": "https://github.com/SoraLabsOSS/ui",
+      "docsUrl": "https://ui.soralabs.studio/docs/troubleshooting",
+      "agentDocs": [
+        "https://ui.soralabs.studio/llms.txt"
+      ],
+      "license": {
+        "status": "restricted_or_mixed",
+        "spdx": "NOASSERTION",
+        "evidence": [
+          "https://github.com/SoraLabsOSS/ui/blob/main/LICENSE.md"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Motion primitives",
+        "workspace modules"
+      ],
+      "caveats": [
+        "Original code is MIT, but Animate UI-derived portions retain MIT plus Commons Clause. Public index/sample work; omitted from broad installable registry selection until specific provenance is checked."
+      ],
+      "registry": {
+        "namespace": "@soralabs",
+        "configured": false,
+        "status": "public_http_verified_license_mixed",
+        "urlTemplate": "https://ui.soralabs.studio/r/{name}.json",
+        "indexUrl": "https://ui.soralabs.studio/r/registry.json",
+        "indexedItems": 68,
+        "sampleUrl": "https://ui.soralabs.studio/r/accordion.json"
+      }
+    },
+    {
+      "id": "cue",
+      "name": "Cue",
+      "url": "https://www.cuedesign.space/",
+      "access": "restricted",
+      "sourceUrl": null,
+      "docsUrl": "https://www.cuedesign.space/",
+      "agentDocs": [
+        "https://www.cuedesign.space/llms.txt"
+      ],
+      "license": {
+        "status": "restricted_or_mixed",
+        "spdx": null,
+        "evidence": [
+          "https://www.cuedesign.space/llms.txt"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Curated interaction references and prompts"
+      ],
+      "caveats": [
+        "Free previews and limited prompt copies; paid catalog. Source and MCP described as rolling out; no public OSS registry verified."
+      ],
+      "registry": null
+    },
+    {
+      "id": "beui",
+      "name": "beUI",
+      "url": "https://beui.dev/",
+      "access": "native",
+      "sourceUrl": "https://github.com/starc007/ui-components",
+      "docsUrl": "https://beui.dev/",
+      "agentDocs": [],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/starc007/ui-components/blob/main/LICENSE"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Sortable stack",
+        "agent UI",
+        "approvals",
+        "tool results"
+      ],
+      "caveats": [
+        "Public MIT catalog only. pro.beui.dev is a separate paid private registry and is excluded."
+      ],
+      "registry": {
+        "namespace": "@beui",
+        "configured": true,
+        "status": "search_verified",
+        "urlTemplate": "https://beui.dev/r/{name}.json",
+        "indexUrl": "https://beui.dev/r/registry.json",
+        "indexedItems": 140,
+        "sampleItem": "sortable-stack",
+        "sampleUrl": "https://beui.dev/r/sortable-stack.json",
+        "cliSearchExitCode": 0
+      }
+    },
+    {
+      "id": "panelui",
+      "name": "PanelUI",
+      "url": "https://panelui.dev/",
+      "access": "package_source",
+      "sourceUrl": "https://github.com/panel-ui/PanelUI",
+      "docsUrl": "https://panelui.dev/",
+      "agentDocs": [
+        "https://panelui.dev/llms.txt"
+      ],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/panel-ui/PanelUI/blob/main/LICENSE"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "React Native/Expo forms",
+        "charts",
+        "AI controls"
+      ],
+      "caveats": [
+        "MIT, but React Native/Expo/Reanimated rather than browser DOM. Keep available as a future native-app source; do not install into the Electron renderer."
+      ],
+      "registry": null
+    },
+    {
+      "id": "uselayouts",
+      "name": "useLayouts",
+      "url": "https://uselayouts.com/",
+      "access": "native",
+      "sourceUrl": "https://github.com/iurvish/uselayouts",
+      "docsUrl": "https://uselayouts.com/docs/components/accessible-action",
+      "agentDocs": [],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/iurvish/uselayouts/blob/main/LICENSE"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Confidential folder",
+        "accessible action",
+        "object interactions"
+      ],
+      "caveats": [
+        "MIT verified in official repository. Motion and input behavior require integration checks; do not reproduce a whole visual system."
+      ],
+      "registry": {
+        "namespace": "@uselayouts",
+        "configured": true,
+        "status": "search_verified",
+        "urlTemplate": "https://uselayouts.com/r/{name}.json",
+        "indexUrl": "https://uselayouts.com/r/registry.json",
+        "indexedItems": 64,
+        "sampleItem": "accessible-action",
+        "sampleUrl": "https://uselayouts.com/r/accessible-action.json",
+        "cliSearchExitCode": 0
+      }
+    },
+    {
+      "id": "libraries-dev",
+      "name": "Libraries.dev",
+      "url": "https://libraries.dev/",
+      "access": "package_source",
+      "sourceUrl": "https://github.com/Jakubantalik/Libraries.dev",
+      "docsUrl": "https://libraries.dev/",
+      "agentDocs": [],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/Jakubantalik/Libraries.dev/blob/main/LICENSE"
+        ],
+        "scope": "repository MIT verified; inspect each public package license; Pro/Studio excluded"
+      },
+      "patterns": [
+        "Border beam",
+        "thinking orbs",
+        "gooey",
+        "voice",
+        "metal",
+        "image effects"
+      ],
+      "caveats": [
+        "Current site is an npm library suite, not only a directory. Public repository and core libraries are MIT; each package has its own license. Pro/Studio is separate. No shadcn registry verified."
+      ],
+      "registry": null,
+      "packageNames": [
+        "border-beam",
+        "thinking-orbs",
+        "liquid-gooey",
+        "voice-glow",
+        "metal-fx",
+        "img-fx",
+        "bot-avatars"
+      ]
+    },
+    {
+      "id": "affectui",
+      "name": "Affect UI",
+      "url": "https://www.affectui.com/?v=2",
+      "access": "native",
+      "sourceUrl": "https://github.com/flohoeller/affectui",
+      "docsUrl": "https://www.affectui.com/?v=2",
+      "agentDocs": [
+        "https://www.affectui.com/llms.txt"
+      ],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/flohoeller/affectui/blob/main/LICENSE"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Tool-call card",
+        "decision inbox",
+        "progress tracker",
+        "side folder"
+      ],
+      "caveats": [
+        "39 public MIT items in verified index; paid Pro items excluded. Preserve practical states and accessibility."
+      ],
+      "registry": {
+        "namespace": "@affectui",
+        "configured": true,
+        "status": "search_verified",
+        "urlTemplate": "https://www.affectui.com/r/{name}.json",
+        "indexUrl": "https://www.affectui.com/r/registry.json",
+        "indexedItems": 39,
+        "sampleItem": "tool-call-card",
+        "sampleUrl": "https://www.affectui.com/r/tool-call-card.json",
+        "cliSearchExitCode": 0
+      }
+    },
+    {
+      "id": "kobra",
+      "name": "Kobra",
+      "url": "https://kobra.systems/components/input-otp",
+      "access": "restricted",
+      "sourceUrl": null,
+      "docsUrl": "https://kobra.systems/terms",
+      "agentDocs": [
+        "https://kobra.systems/llms.txt"
+      ],
+      "license": {
+        "status": "restricted_or_mixed",
+        "spdx": null,
+        "evidence": [
+          "https://kobra.systems/terms"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Input OTP",
+        "command menu",
+        "agent plan and file diff references"
+      ],
+      "caveats": [
+        "Free download is not proof of OSS redistribution rights. Terms restrict publishing source; no explicit MIT free exception verified. Public item/index requests returned 403; no namespace configured."
+      ],
+      "registry": {
+        "namespace": "@kobra",
+        "configured": false,
+        "status": "documented_but_http_403_and_license_unresolved",
+        "urlTemplate": "https://kobra.systems/r/{name}.json"
+      }
+    },
+    {
+      "id": "watermelon",
+      "name": "Watermelon UI",
+      "url": "https://ui.watermelon.sh/",
+      "access": "native",
+      "sourceUrl": "https://github.com/WatermelonCorp/watermellon-registry",
+      "docsUrl": "https://ui.watermelon.sh/",
+      "agentDocs": [
+        "https://ui.watermelon.sh/llms.txt"
+      ],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/WatermelonCorp/watermellon-registry/blob/main/LICENSE"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Large React component, dashboard, block and interaction catalog"
+      ],
+      "caveats": [
+        "Previously blank site now exposes live index and MIT source. Some primitives use Radix; sample utils dependency is unscoped. Inspect item dependency chain before installation."
+      ],
+      "registry": {
+        "namespace": "@watermelon",
+        "configured": true,
+        "status": "search_verified",
+        "urlTemplate": "https://registry.watermelon.sh/r/{name}.json",
+        "indexUrl": "https://registry.watermelon.sh/r/registry.json",
+        "indexedItems": 1178,
+        "sampleItem": "button",
+        "sampleUrl": "https://registry.watermelon.sh/r/button.json",
+        "cliSearchExitCode": 0
+      }
+    },
+    {
+      "id": "21st-dev",
+      "name": "21st.dev",
+      "url": "https://21st.dev/",
+      "access": "per_item_license",
+      "sourceUrl": null,
+      "docsUrl": "https://21st.dev/",
+      "agentDocs": [
+        "https://21st.dev/llms.txt"
+      ],
+      "license": {
+        "status": "restricted_or_mixed",
+        "spdx": null,
+        "evidence": [
+          "https://21st.dev/llms.txt"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Community component and template discovery"
+      ],
+      "caveats": [
+        "Author-specific licenses, free/paid items and account copy limits. No blanket library permission or one uniform installable namespace; inspect each author and item."
+      ],
+      "registry": null
+    },
+    {
+      "id": "cult-ui",
+      "name": "Cult UI",
+      "url": "https://www.cult-ui.com/docs",
+      "access": "native",
+      "sourceUrl": "https://github.com/nolly-studio/cult-ui",
+      "docsUrl": "https://www.cult-ui.com/docs",
+      "agentDocs": [
+        "https://www.cult-ui.com/llms.txt"
+      ],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/nolly-studio/cult-ui/blob/main/LICENSE.md"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Prompt composer",
+        "Halo controls",
+        "workspace and onboarding blocks"
+      ],
+      "caveats": [
+        "Public MIT registry only; Cult Pro excluded. Do not mistake docs no-attribution wording for permission to remove MIT license notices."
+      ],
+      "registry": {
+        "namespace": "@cult-ui",
+        "configured": true,
+        "status": "search_verified",
+        "urlTemplate": "https://www.cult-ui.com/r/{name}.json",
+        "indexUrl": "https://www.cult-ui.com/r/registry.json",
+        "indexedItems": 307,
+        "sampleItem": "halo-button",
+        "sampleUrl": "https://www.cult-ui.com/r/halo-button.json",
+        "cliSearchExitCode": 0
+      }
+    },
+    {
+      "id": "boardui",
+      "name": "BoardUI",
+      "url": "https://www.boardui.com/",
+      "access": "catalog_incompatible",
+      "sourceUrl": "https://github.com/BoardUI/boardui",
+      "docsUrl": "https://www.boardui.com/license",
+      "agentDocs": [
+        "https://www.boardui.com/llms.txt"
+      ],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/BoardUI/boardui/blob/main/LICENSE"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Tree view",
+        "tables",
+        "settings",
+        "charts and search"
+      ],
+      "caveats": [
+        "Free MIT source and item view work. Latest shadcn search rejects the index because six registry:file targets are missing. Omitted from configured all-registry search until upstream schema is fixed; use exact item URL after review. Pro excluded."
+      ],
+      "registry": {
+        "namespace": "@boardui",
+        "configured": false,
+        "status": "item_view_verified_catalog_search_failed",
+        "urlTemplate": "https://www.boardui.com/r/{name}.json",
+        "indexUrl": "https://www.boardui.com/r/registry.json",
+        "indexedItems": 69,
+        "sampleItem": "tree-view",
+        "sampleUrl": "https://www.boardui.com/r/tree-view.json",
+        "cliSearchExitCode": 1
+      },
+      "inspectionCommand": "npx shadcn@latest view https://www.boardui.com/r/tree-view.json"
+    },
+    {
+      "id": "uiarc",
+      "name": "UIArc / Arc UI",
+      "url": "https://uiarc.dev/",
+      "access": "native",
+      "sourceUrl": "https://github.com/kuratlielia/arc-library",
+      "docsUrl": "https://uiarc.dev/docs/ai",
+      "agentDocs": [],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/kuratlielia/arc-library/blob/main/LICENSE"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Controls",
+        "theme examples",
+        "workspace and product blocks"
+      ],
+      "caveats": [
+        "Free MIT only; @uiarc-pro excluded. Shared motion/foundation tokens can change the theme; adapt selectively. Do not blindly import arc-skill or agent files."
+      ],
+      "registry": {
+        "namespace": "@uiarc",
+        "configured": true,
+        "status": "search_verified",
+        "urlTemplate": "https://uiarc.dev/r/{name}.json",
+        "indexUrl": "https://uiarc.dev/r/registry.json",
+        "indexedItems": 134,
+        "sampleItem": "button",
+        "sampleUrl": "https://uiarc.dev/r/button.json",
+        "cliSearchExitCode": 0
+      }
+    },
+    {
+      "id": "404s",
+      "name": "404s Design",
+      "url": "https://www.404s.design/",
+      "access": "design_reference",
+      "sourceUrl": null,
+      "docsUrl": "https://www.404s.design/",
+      "agentDocs": [],
+      "license": {
+        "status": "not_applicable",
+        "spdx": null,
+        "evidence": [],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Error and empty-state visual references"
+      ],
+      "caveats": [
+        "Inspiration gallery; no verified public component registry or general code license."
+      ],
+      "registry": null
+    },
+    {
+      "id": "mcpcn",
+      "name": "mcpcn (Shadcn Labs)",
+      "url": "https://www.mcpcn.dev/",
+      "access": "native",
+      "sourceUrl": "https://github.com/shadcn-labs/mcpcn",
+      "docsUrl": "https://www.mcpcn.dev/docs/registry",
+      "agentDocs": [
+        "https://www.mcpcn.dev/llms.txt"
+      ],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/shadcn-labs/mcpcn/blob/main/LICENSE"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "MCP App table",
+        "options",
+        "steps",
+        "status blocks"
+      ],
+      "caveats": [
+        "MIT. Shared Apps SDK theme comes with some blocks; do not apply it to Relay globally."
+      ],
+      "registry": {
+        "namespace": "@mcpcn",
+        "configured": true,
+        "status": "search_verified",
+        "urlTemplate": "https://www.mcpcn.dev/r/{name}.json",
+        "indexUrl": "https://www.mcpcn.dev/r/registry.json",
+        "indexedItems": 33,
+        "sampleItem": "table",
+        "sampleUrl": "https://www.mcpcn.dev/r/table.json",
+        "cliSearchExitCode": 0
+      }
+    },
+    {
+      "id": "termcn",
+      "name": "termcn (Shadcn Labs)",
+      "url": "https://www.termcn.dev/",
+      "access": "native",
+      "sourceUrl": "https://github.com/shadcn-labs/termcn",
+      "docsUrl": "https://www.termcn.dev/docs/registry",
+      "agentDocs": [],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/shadcn-labs/termcn/blob/main/LICENSE"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Terminal diff",
+        "directory tree",
+        "progress",
+        "logs"
+      ],
+      "caveats": [
+        "MIT. Current source targets Ink/OpenTUI terminal renderers, not browser DOM. Searchable for terminal tooling; not an Electron UI primitive replacement."
+      ],
+      "registry": {
+        "namespace": "@termcn",
+        "configured": true,
+        "status": "search_verified",
+        "urlTemplate": "https://www.termcn.dev/r/{name}.json",
+        "indexUrl": "https://www.termcn.dev/r/registry.json",
+        "indexedItems": 344,
+        "sampleItem": "ink/alert",
+        "sampleUrl": "https://www.termcn.dev/r/ink/alert.json",
+        "cliSearchExitCode": 0
+      }
+    },
+    {
+      "id": "editorcn",
+      "name": "editorcn (Shadcn Labs)",
+      "url": "https://www.rtecn.space/",
+      "access": "native",
+      "sourceUrl": "https://github.com/shadcn-labs/editorcn",
+      "docsUrl": "https://www.rtecn.space/llms.txt",
+      "agentDocs": [
+        "https://www.rtecn.space/llms.txt"
+      ],
+      "license": {
+        "status": "permissive_verified",
+        "spdx": "MIT",
+        "evidence": [
+          "https://github.com/shadcn-labs/editorcn/blob/main/LICENSE"
+        ],
+        "scope": "original public/free source only; inspect individual files, assets and dependencies"
+      },
+      "patterns": [
+        "Rich text editor",
+        "static renderer",
+        "editor extensions"
+      ],
+      "caveats": [
+        "MIT. Official old editorcn.vercel.app redirects to rtecn.space, whose agent docs still identify editorcn. Sample has 44 files and 21 npm dependencies; use only for a justified rich-text flow."
+      ],
+      "registry": {
+        "namespace": "@editorcn",
+        "configured": true,
+        "status": "search_verified",
+        "urlTemplate": "https://www.rtecn.space/r/{name}.json",
+        "indexUrl": "https://www.rtecn.space/r/registry.json",
+        "indexedItems": 15,
+        "sampleItem": "editor",
+        "sampleUrl": "https://www.rtecn.space/r/editor.json",
+        "cliSearchExitCode": 0
+      }
+    },
+    {
+      "id": "komo-ui",
+      "name": "Komo UI",
+      "url": "https://komo-ui.com/",
+      "access": "design_reference",
+      "sourceUrl": null,
+      "docsUrl": null,
+      "agentDocs": [],
+      "license": {
+        "status": "unknown",
+        "spdx": null,
+        "evidence": [
+          "https://komo-ui.com/"
+        ],
+        "scope": "No component source or code reuse license verified."
+      },
+      "patterns": [],
+      "caveats": [
+        "Added at user request. On 2026-10-13 the apex and www domains returned a hosting activation placeholder titled Selamat, website komo-ui.com telah aktif!.",
+        "No public component catalog, repository, registry schema, search/view endpoint or free item license verified. llms.txt returned 404.",
+        "Reference only until an identifiable original source and concrete item license can be verified; do not infer a namespace or install from this domain."
+      ],
+      "registry": null,
+      "checkedAt": "2026-10-13"
+    }
+  ],
+  "designReferences": [
+    {
+      "id": "designeng-tools",
+      "name": "Design Engineering Tools",
+      "url": "https://designeng.tools/",
+      "role": "design_tools_or_inspiration",
+      "status": "reference_link_not_deep_audited",
+      "installableRegistry": false
+    },
+    {
+      "id": "designeer",
+      "name": "Designeer",
+      "url": "https://designeer.xyz/",
+      "role": "design_tools_or_inspiration",
+      "status": "reference_link_not_deep_audited",
+      "installableRegistry": false
+    },
+    {
+      "id": "built-by-designers",
+      "name": "Built by Designers",
+      "url": "https://builtbydesigners.com/",
+      "role": "design_tools_or_inspiration",
+      "status": "reference_link_not_deep_audited",
+      "installableRegistry": false
+    },
+    {
+      "id": "transitions",
+      "name": "Transitions",
+      "url": "https://transitions.dev/",
+      "role": "design_tools_or_inspiration",
+      "status": "reference_link_not_deep_audited",
+      "installableRegistry": false
+    },
+    {
+      "id": "inspora",
+      "name": "Inspora",
+      "url": "https://inspora.design/",
+      "role": "design_tools_or_inspiration",
+      "status": "reference_link_not_deep_audited",
+      "installableRegistry": false
+    },
+    {
+      "id": "opendesign",
+      "name": "OpenDesign",
+      "url": "https://opendesign.dev/",
+      "role": "design_tools_or_inspiration",
+      "status": "reference_link_not_deep_audited",
+      "installableRegistry": false
+    }
+  ],
+  "latestReview": {
+    "checkedAt": "2026-10-13",
+    "scope": "Primary pages rechecked; 19 third-party registry indexes observed, configured search and selected utility item views checked. Full per-item and visual verification remains required.",
+    "evidence": "artifacts/reviews/component-inspiration-final-2026-10-13.md",
+    "previousFullRegistryAudit": "2026-10-11"
+  }
+}

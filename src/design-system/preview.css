@@ -1,0 +1,47 @@
+.system-preview { height: 100dvh; overflow-y: auto; overscroll-behavior: contain; padding: 40px max(24px, calc((100vw - 1100px) / 2)); scroll-padding-top: 24px; }
+.system-preview header, .system-preview section { padding-bottom: 28px; margin-bottom: 28px; border-bottom: 1px solid var(--line-subtle); }
+.system-preview h1, .system-page-title { margin: 0; font-size: 30px; line-height: 1.15; font-weight: 600; letter-spacing: -.02em; }
+.system-preview h2 { font-size: 18px; margin: 0 0 12px; font-weight: 550; }
+.system-preview h3 { font-size: 14px; margin: 24px 0 12px; font-weight: 550; }
+.system-preview p, .system-preview footer { color: var(--secondary); font-size: 13px; line-height: 1.6; }
+.system-preview nav, .system-examples { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.system-preview nav { margin-bottom: 32px; }
+.system-preview a { color: var(--secondary); text-underline-offset: 4px; }
+.system-type { display: grid; gap: 12px; }
+.system-library-name { font-size: 15px; font-weight: 550; }
+.system-meta { font-size: 13px; color: var(--muted); }
+.system-preview code { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; user-select: text; }
+.system-swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 20px; }
+.system-swatches > div { display: flex; align-items: center; gap: 12px; }
+.system-swatches b, .system-swatches code { display: block; font-size: 13px; line-height: 1.6; }
+.system-swatch { width: 36px; height: 36px; flex-shrink: 0; border: 1px solid var(--line-subtle); border-radius: var(--control-radius); }
+.system-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 20px; margin-bottom: 24px; }
+.system-fields label { display: grid; align-content: start; gap: 8px; font-size: 13px; }
+.system-fields input { min-height: 38px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--control-surface); color: var(--text); }
+.system-fields input[aria-invalid="true"] { border-color: var(--danger); }
+.system-error { color: var(--danger); font-size: 13px; }
+.system-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.system-check [data-slot="checkbox"] { width: 18px; height: 18px; border: 1px solid var(--line); border-radius: 5px; color: var(--text); background: var(--control-surface); }
+.system-check [data-checked] { background: var(--text); color: var(--canvas); }
+.system-folders { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 24px; }
+.system-folders > div { display: grid; justify-items: start; gap: 5px; }
+.system-folders b { font-size: 15px; }
+.system-folder { position: relative; width: 116px; height: 90px; margin-bottom: 12px; }
+.system-folder .folder-object { position: relative; inset: auto; display: block; }
+.system-preview button { -webkit-app-region: no-drag; }
+
+.system-button-icon { display: grid; place-items: center; width: 16px; height: 16px; flex: 0 0 16px; }
+
+.system-radius-comparison { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.system-radius-comparison h3 { margin-top: 0; }
+.system-radius-comparison label { display: grid; gap: 8px; font-size: 13px; margin-top: 20px; }
+.system-radius-comparison input { width: 100%; min-height: 38px; padding: 8px 12px; border: 1px solid var(--line); background: var(--control-surface); color: var(--text); }
+@media (max-width: 900px) { .system-radius-comparison { grid-template-columns: 1fr; } }
+
+.system-space-scale { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-6); margin-block: var(--space-6); }
+.system-space-scale > div { display: grid; justify-items: start; gap: var(--space-2); }
+.system-space-scale > div > span { height: var(--space-3); border-radius: 2px; background: var(--secondary); }
+.system-toolbar-example { overflow: hidden; border: 1px solid var(--line-subtle); border-radius: var(--control-radius); background: var(--canvas); }
+.system-toolbar-title { padding: var(--space-6) var(--workspace-inset); border-bottom: 1px solid var(--line-subtle); font-size: 18px; font-weight: 550; }
+.system-toolbar-example > .filters { position: static; flex-wrap: wrap; }
+.system-toolbar-content { display: flex; flex-wrap: wrap; gap: var(--space-8); padding: var(--space-5) var(--workspace-inset) var(--space-6); }

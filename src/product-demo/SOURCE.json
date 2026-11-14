@@ -1,0 +1,96 @@
+{
+  "source": "Installed Stageshow skill",
+  "captured": "2026-11-01",
+  "license": "MIT, copyright 2026 Benji Taylor",
+  "gold": "examples/dark-hero; original still preserved in artifacts/product-demo-2026-11-01/gold-dark-hero.png",
+  "files": {
+    "src/product-demo/kit/keys.tsx": {
+      "upstreamSha256": "ab45f610aa1c2ccac54a966e8e8c804ed601258cc4e8071278d48cb8bc4f6c59",
+      "localSha256": "ab45f610aa1c2ccac54a966e8e8c804ed601258cc4e8071278d48cb8bc4f6c59"
+    },
+    "src/product-demo/kit/cursor.tsx": {
+      "upstreamSha256": "e3c73976b0cc132af659c6079470a5fd22709f894058a044dceddcdd761b12f4",
+      "localSha256": "e3c73976b0cc132af659c6079470a5fd22709f894058a044dceddcdd761b12f4"
+    },
+    "src/product-demo/kit/cursors.tsx": {
+      "upstreamSha256": "cc5100bfe6393fb2635b644988557ca42589457b46faa81274e8683effadaae5",
+      "localSha256": "cc5100bfe6393fb2635b644988557ca42589457b46faa81274e8683effadaae5"
+    },
+    "src/product-demo/kit/cursor.css": {
+      "upstreamSha256": "40c69aaff8c7c970f49ef9f9f4c6d8c3f89fdf4218d8aa703cf5b36483a9e42d",
+      "localSha256": "40c69aaff8c7c970f49ef9f9f4c6d8c3f89fdf4218d8aa703cf5b36483a9e42d"
+    },
+    "src/product-demo/kit/ease.ts": {
+      "upstreamSha256": "0b1699fa40ff569f2d21f54c910565affed7fed3059b8a04514feacd9ab61636",
+      "localSha256": "0b1699fa40ff569f2d21f54c910565affed7fed3059b8a04514feacd9ab61636"
+    },
+    "src/product-demo/kit/act.ts": {
+      "upstreamSha256": "2f2835e6600cd62022467ab8b67534f4f478b8eed4122deffdfc21901e3da573",
+      "localSha256": "2f2835e6600cd62022467ab8b67534f4f478b8eed4122deffdfc21901e3da573"
+    },
+    "src/product-demo/kit/keys.css": {
+      "upstreamSha256": "929ef94999bfd7fd6bc78c5026c98f5b4ff8483c8aecfa3bc87cfb2e466cfc3c",
+      "localSha256": "929ef94999bfd7fd6bc78c5026c98f5b4ff8483c8aecfa3bc87cfb2e466cfc3c"
+    },
+    "src/product-demo/kit/reduced-motion.ts": {
+      "upstreamSha256": "9f8926f18ce0489f2c4073d7041c82ee3b6cfb6c16ecd75aea3ef76c43581113",
+      "localSha256": "9f8926f18ce0489f2c4073d7041c82ee3b6cfb6c16ecd75aea3ef76c43581113"
+    },
+    "src/product-demo/kit/looks.ts": {
+      "upstreamSha256": "263a44eaa74b5d7f4efb7868080c1e04cbbd03a224c06ddf88fd27c47c6f92ac",
+      "localSha256": "263a44eaa74b5d7f4efb7868080c1e04cbbd03a224c06ddf88fd27c47c6f92ac"
+    },
+    "src/product-demo/kit/stage.css": {
+      "upstreamSha256": "fa1b22a158235b7d3d0a89a46348d216d392a3ebdfd247f2a9a6041045e0f866",
+      "localSha256": "fa1b22a158235b7d3d0a89a46348d216d392a3ebdfd247f2a9a6041045e0f866"
+    },
+    "src/product-demo/kit/clock.ts": {
+      "upstreamSha256": "06f30986325edbd8d26273c94d3d92a0e68ce4bce09eb711aad68994d06bbc47",
+      "localSha256": "06f30986325edbd8d26273c94d3d92a0e68ce4bce09eb711aad68994d06bbc47"
+    },
+    "src/product-demo/kit/window.tsx": {
+      "upstreamSha256": "a854067dde2c9c4271bc355d48da45879face6ea2ecec96a16980b238d356783",
+      "localSha256": "a854067dde2c9c4271bc355d48da45879face6ea2ecec96a16980b238d356783"
+    },
+    "src/product-demo/kit/util.ts": {
+      "upstreamSha256": "b999c044ea0022744588ccb56fea58a41dcc94a60c030856bae05a9beb6ad67f",
+      "localSha256": "b999c044ea0022744588ccb56fea58a41dcc94a60c030856bae05a9beb6ad67f"
+    },
+    "src/product-demo/kit/window.css": {
+      "upstreamSha256": "f95bae539dd0525d2be41b12de516ce37f0b64901a6ed7889038861ed2c0b4cd",
+      "localSha256": "f95bae539dd0525d2be41b12de516ce37f0b64901a6ed7889038861ed2c0b4cd"
+    },
+    "src/product-demo/kit/measure.ts": {
+      "upstreamSha256": "d782e507e8698952e2035260a41f7756c61dbeaf5cb81aede1e393bb0052964d",
+      "localSha256": "d782e507e8698952e2035260a41f7756c61dbeaf5cb81aede1e393bb0052964d"
+    },
+    "src/product-demo/kit/stage.tsx": {
+      "upstreamSha256": "75f75e600ace3a75aa04ebb72f6d6300af01e84529a418e08ad0d3d6a867ced3",
+      "localSha256": "75f75e600ace3a75aa04ebb72f6d6300af01e84529a418e08ad0d3d6a867ced3"
+    },
+    "src/product-demo/kit/controls/Field.css": {
+      "upstreamSha256": "d48c35db3f1a7e966d2bc816bb492b6f1a2d69acf4e2f0e01b6fde475de0e54b",
+      "localSha256": "d48c35db3f1a7e966d2bc816bb492b6f1a2d69acf4e2f0e01b6fde475de0e54b"
+    },
+    "src/product-demo/kit/controls/Field.tsx": {
+      "upstreamSha256": "16dd3a339be85893929c361892a906c389ac24db87a9083291e63a66f15f5d59",
+      "localSha256": "ee4ea46278f43c5b4edd06164e34b05f2ca39c7acb589379611f3f7a9d158322"
+    },
+    "src/product-demo/kit/parts/Icon.tsx": {
+      "upstreamSha256": "5876084fa0fbeb0904a31511148acf2daac99b7fa249d83b7a0bced52942b85a",
+      "localSha256": "5876084fa0fbeb0904a31511148acf2daac99b7fa249d83b7a0bced52942b85a"
+    },
+    "src/product-demo/kit/parts/Icon.css": {
+      "upstreamSha256": "1e4a18b578f68fd23ddd3cdb4b3dcbc0a23c41ee09e546371b72d085c26f08d4",
+      "localSha256": "1e4a18b578f68fd23ddd3cdb4b3dcbc0a23c41ee09e546371b72d085c26f08d4"
+    },
+    "src/product-demo/kit/parts/Row.tsx": {
+      "upstreamSha256": "3e67d13c07ad2b24258261f2a38245e6c53b3f2a266d4785f7c7f15fe366ea72",
+      "localSha256": "3e67d13c07ad2b24258261f2a38245e6c53b3f2a266d4785f7c7f15fe366ea72"
+    },
+    "src/product-demo/kit/parts/Row.css": {
+      "upstreamSha256": "00405ccf9d7cc7242f6e8091b338a3d43c3cc34b2625d53d35c0dedee698a832",
+      "localSha256": "00405ccf9d7cc7242f6e8091b338a3d43c3cc34b2625d53d35c0dedee698a832"
+    }
+  }
+}

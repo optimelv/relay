@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="tile" x1="160" y1="64" x2="830" y2="960" gradientUnits="userSpaceOnUse"><stop stop-color="#323438"/><stop offset=".42" stop-color="#1a1b1e"/><stop offset="1" stop-color="#0d0e10"/></linearGradient>
+    <linearGradient id="edge" x1="512" y1="64" x2="512" y2="960" gradientUnits="userSpaceOnUse"><stop stop-color="#626469"/><stop offset=".4" stop-color="#36383c"/><stop offset="1" stop-color="#202125"/></linearGradient>
+    <linearGradient id="folder" x1="380" y1="265" x2="650" y2="780" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff"/><stop offset=".48" stop-color="#f2f2f3"/><stop offset="1" stop-color="#c8c9cc"/></linearGradient>
+    <filter id="shadow" x="-25%" y="-25%" width="150%" height="170%"><feDropShadow dx="0" dy="18" stdDeviation="14" flood-color="#000" flood-opacity=".38"/></filter>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="198" fill="url(#tile)" stroke="url(#edge)" stroke-width="3"/>
+  <g filter="url(#shadow)">
+    <path fill-rule="evenodd" d="M288 264h168l70 70h210a70 70 0 0 1 70 70v294a70 70 0 0 1-70 70H288a70 70 0 0 1-70-70V334a70 70 0 0 1 70-70Zm98 168v252h70v-84h56l56 84h84L582 583.2A84 84 0 0 0 540 432H386Zm70 63h84a21 21 0 0 1 0 42h-84v-42Z" fill="url(#folder)"/>
+    <path d="M289 266h166l70 70h211a68 68 0 0 1 68 68" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="3"/>
+  </g>
+</svg>
