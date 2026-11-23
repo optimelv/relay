@@ -494,3 +494,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Launch film and screenshots
+
+The launch film features *Manuela* by Eugenio Mininni under the [Mixkit Stock Music Free License](https://mixkit.co/license/#musicFree). The soundtrack is licensed for use in the film. The repository’s MIT license applies to Relay’s code.
+
+The README screenshots show Relay running with a demonstration library. The installation and reader feature [Emil Kowalski’s skills](https://github.com/emilkowalski/skills).
