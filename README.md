@@ -1,19 +1,17 @@
-<h1>
+<p>
   <a href="./docs/film.md">
     <picture>
       <source media="(max-width: 640px)" srcset="./docs/media/relay-cover-mobile.webp">
       <img src="./docs/media/relay-cover.webp" alt="Relay — A local hub for your agent skills. Watch the 16-second launch film." width="1600">
     </picture>
   </a>
-</h1>
+</p>
 
-**Relay** brings your installed **Codex** and **Claude Code** skills into one macOS library. The files stay in each agent’s own folders.
+# Relay for macOS
+
+Find the skills you already use in **Codex** and **Claude Code**. Browse by task, filter by agent or project, and keep the files in each agent’s own folders.
 
 **[Run on your Mac](#run-on-your-mac)** &nbsp;&nbsp; [Connect your agent](./docs/guide.md#agent-setup)
-
-## Find a skill by task
-
-Open **Design & frontend** to find a motion skill. Filter by agent or project to see where it’s installed.
 
 <picture>
   <source media="(max-width: 640px)" srcset="./docs/media/relay-library-mobile.webp">
