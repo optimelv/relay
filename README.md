@@ -13,26 +13,32 @@ Find the skills you already use in **Codex** and **Claude Code**. Browse by task
 
 **[Run on your Mac](#run-on-your-mac)** &nbsp;&nbsp; [Connect your agent](./docs/guide.md#agent-setup)
 
+<p>
 <picture>
   <source media="(max-width: 640px)" srcset="./docs/media/relay-library-mobile.webp">
   <img src="./docs/media/relay-library.webp" alt="Relay’s library groups installed skills into topic folders, with Codex and Claude Code filters in the sidebar." width="1600">
 </picture>
+</p>
 
 Inside a library, related skills sit together. Open **GitHub** to visit the source when Relay knows the repository.
 
+<p>
 <picture>
   <source media="(max-width: 640px)" srcset="./docs/media/relay-reader-mobile.webp">
   <img src="./docs/media/relay-reader.webp" alt="The Animation group in Emil Kowalski’s library, with skill descriptions and the agent each skill is installed for." width="1600">
 </picture>
+</p>
 
 ## Install from GitHub
 
 Paste a repository URL, pick the skills you want and choose where they go. Preview the changes before installing. You can undo a skill installation.
 
+<p>
 <picture>
   <source media="(max-width: 640px)" srcset="./docs/media/relay-install-mobile.webp">
   <img src="./docs/media/relay-install.webp" alt="Two steps from a real install. The source picker targets Codex, then the review lets you choose individual skills from Emil Kowalski’s repository." width="1600">
 </picture>
+</p>
 
 ## Run on your Mac
 
