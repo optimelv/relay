@@ -499,4 +499,4 @@ SOFTWARE.
 
 The launch film features *Manuela* by Eugenio Mininni under the [Mixkit Stock Music Free License](https://mixkit.co/license/#musicFree). The soundtrack is licensed for use in the film. The repository’s MIT license applies to Relay’s code.
 
-The README screenshots show Relay running with a demonstration library. The installation and reader feature [Emil Kowalski’s skills](https://github.com/emilkowalski/skills).
+The README shows [Contextual Writing](https://github.com/optimelv/contextual-writing-skill) by optimelv in a demonstration project. The installation excerpt comes from the [Skills CLI](https://github.com/vercel-labs/skills).

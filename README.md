@@ -20,24 +20,28 @@ Find the skills you already use in **Codex** and **Claude Code**. Browse by task
 </picture>
 </p>
 
-Inside a library, related skills sit together. Open **GitHub** to visit the source when Relay knows the repository.
+Open [Contextual Writing](https://github.com/optimelv/contextual-writing-skill) to find the skill for a cover letter, a research paper, or a slide deck. Relay groups all ten by task.
 
 <p>
+<a href="https://github.com/optimelv/contextual-writing-skill">
 <picture>
-  <source media="(max-width: 640px)" srcset="./docs/media/relay-reader-mobile.webp">
-  <img src="./docs/media/relay-reader.webp" alt="The Animation group in Emil Kowalski’s library, with skill descriptions and the agent each skill is installed for." width="1600">
+  <source media="(max-width: 640px)" srcset="./docs/media/contextual-writing-library-mobile.webp">
+  <img src="./docs/media/contextual-writing-library.webp" alt="The Writing group in Contextual Writing shows contextual-writing and write-career-documents. Both cards show Codex and Claude Code." width="1600">
 </picture>
+</a>
 </p>
 
 ## Install from GitHub
 
-Paste a repository URL, pick the skills you want and choose where they go. Preview the changes before installing. You can undo a skill installation.
+Use **Add source** to preview and install standalone skills from GitHub. You can undo the install. Already use the Skills CLI? Relay picks up those project installs too.
 
 <p>
+<a href="https://github.com/optimelv/contextual-writing-skill#get-started">
 <picture>
-  <source media="(max-width: 640px)" srcset="./docs/media/relay-install-mobile.webp">
-  <img src="./docs/media/relay-install.webp" alt="Two steps from a real install. The source picker targets Codex, then the review lets you choose individual skills from Emil Kowalski’s repository." width="1600">
+  <source media="(max-width: 640px)" srcset="./docs/media/contextual-writing-install-mobile.webp">
+  <img src="./docs/media/contextual-writing-install.webp" alt="The Skills CLI installs Contextual Writing from GitHub. Relay shows the new library with ten skills and tags for Codex and Claude Code." width="1600">
 </picture>
+</a>
 </p>
 
 ## Run on your Mac
