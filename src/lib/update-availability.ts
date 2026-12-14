@@ -10,6 +10,11 @@ export function updateUnavailableReason(item: Installation): string | null {
   return null;
 }
 
+export function needsUpdateSource(item: Installation): boolean {
+  return !item.source && !item.adoptableSource && !item.staleAt && !item.pluginId &&
+    !item.readOnlyReason && (item.scope === 'user' || item.scope === 'project');
+}
+
 export function updateInstallations(pack: PackageRecord, agent: AgentId | 'all' = 'all', state?: 'available' | 'modified'): Installation[] {
   return agentAvailability(pack.installations.filter(item => agent === 'all' || item.agent === agent)).owners
     .filter(item => !state || (item.updateState ?? pack.updateState) === state);

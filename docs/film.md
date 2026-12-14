@@ -6,9 +6,11 @@ https://github.com/user-attachments/assets/99571158-7ce8-440a-998d-65771feb0a1d
 
 ## Try the example
 
-Follow [Contextual Writing’s setup guide](https://github.com/optimelv/contextual-writing-skill#get-started) for Codex or Claude Code. Open the same project in Relay and search for `write-career-documents`.
+1. In Relay, choose **Add source** and paste [the Contextual Writing repository](https://github.com/optimelv/contextual-writing-skill).
+2. Choose **Codex** or **Claude Code**, then **Project** and the project you want to use.
+3. Choose **Review installation**, select `write-career-documents`, then **Install 1 skill**. Search for it with **⌥R**.
 
-The film condenses the installation. The repository includes a plugin, so pasting its root URL into **Add source** as a standalone skill won’t work.
+For the complete plugin across projects, choose **Personal** and **Review plugin**. You can inspect the files before you install.
 
 <details>
 <summary>What happens in the film</summary>

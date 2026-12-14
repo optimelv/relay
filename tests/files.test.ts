@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chmod, mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
@@ -40,6 +40,30 @@ test('matches Git tree hashing, ignores empty directories, and detects chmod-onl
   } finally { await Promise.all([rm(root, { recursive: true, force: true }), rm(next, { recursive: true, force: true })]); }
 });
 
+test('direct links accept one exported skill, never a plugin or an ambiguous collection', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'relay-selected-'));
+  const child = join(root, 'skills', 'unfamiliar');
+  const content = '---\nname: unfamiliar\ndescription: Check a page.\n---\n';
+  try {
+    await mkdir(child, { recursive: true });
+    await mkdir(join(root, '.claude-plugin'));
+    await writeFile(join(root, '.claude-plugin/plugin.json'), '{}');
+    await writeFile(join(child, 'SKILL.md'), content);
+    const select = (subpath: string) => discoverSkills(root, subpath, 'selected-skill');
+    await assert.rejects(select(''), /not a standalone/);
+    await assert.rejects(select('skills'), /not a standalone/);
+    assert.deepEqual((await select('skills/unfamiliar')).map(s => s.path), [child]);
+    await mkdir(join(child, 'nested'));
+    await writeFile(join(child, 'nested', 'SKILL.md'), content);
+    await assert.rejects(select('skills/unfamiliar'), /nested skills/);
+    await writeFile(join(child, 'nested', 'plugin.json'), '{}');
+    await assert.rejects(select('skills/unfamiliar'), /not a standalone/);
+    await assert.rejects(select('skills/unfamiliar/nested'), /not a standalone/);
+    await writeFile(join(child, 'plugin.json'), '{}');
+    await assert.rejects(select('skills/unfamiliar'), /not a standalone/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test('standalone source discovery preserves native plugin boundaries in all supported manifest formats', async () => {
   const root = await mkdtemp(join(tmpdir(), 'relay-plugin-boundary-'));
   try {
@@ -76,4 +100,17 @@ test('skill discovery rejects a symlinked parent in a selected GitHub subpath', 
     await assert.rejects(discoverSkills(checkout, 'redirect/skill'), /Symlinked path/);
     await assert.rejects(discoverSkills(checkout, '../outside/skill'), /Path escapes allowed root/);
   } finally { await rm(base, { recursive: true, force: true }); }
+});
+
+test('discovers a skill with an unquoted colon in its description without changing its file', async () => {
+  const root = await mkdtemp('/private/tmp/relay-skill-description-');
+  const file = join(root, 'SKILL.md');
+  const raw = '---\nname: test-skill\ndescription: Review output: recordings and reports.\n---\nUnchanged instructions.\n';
+  try {
+    await writeFile(file, raw);
+    assert.deepEqual((await discoverSkills(root)).map(({ name, description }) => ({ name, description })), [
+      { name: 'test-skill', description: 'Review output: recordings and reports.' },
+    ]);
+    assert.equal(await readFile(file, 'utf8'), raw);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });

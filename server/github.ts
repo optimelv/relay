@@ -1,17 +1,18 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import type { SkillSource } from '../src/shared/types.js';
-import { assertSafeRoot, discoverSkills, gitTreeHash } from './files.js';
+import { assertSafeRoot } from './files.js';
+import { inspectInstallSource } from './install-source.js';
 export { discoverSkills } from './files.js';
 const TIMEOUT = 30_000; const LIMIT = 1_000_000;
 const gitEnv = Object.fromEntries(['PATH', 'HOME', 'LANG', 'LC_ALL', 'TMPDIR'].flatMap((name) => process.env[name] ? [[name, process.env[name]!]] : []));
 const isolated = ['-c', 'protocol.allow=never', '-c', 'protocol.https.allow=always', '-c', 'core.hooksPath=/dev/null', '-c', 'http.followRedirects=false', '-c', 'core.askPass=', '-c', 'core.autocrlf=false'];
-type Parsed = { repository: string; cloneUrl: string; ref?: string; subpath: string; treeUrl?: boolean; directSkill?: boolean };
+type Parsed = { repository: string; cloneUrl: string; ref?: string; subpath: string; treeUrl?: boolean; directSkill?: boolean; manifest?: string };
 async function assertUnambiguous(parsed: Parsed, root: string) {
   if (!parsed.treeUrl || !parsed.ref || /^[a-f0-9]{40}$/i.test(parsed.ref)) return;
-  const segments = [parsed.ref, ...parsed.subpath.split('/').filter(Boolean)];
+  const segments = [parsed.ref, ...(parsed.manifest || parsed.subpath).split('/').filter(Boolean)];
   const longer = segments.slice(1).map((_, index) => segments.slice(0, index + 2).join('/'));
   if (!longer.length) return;
   const patterns = longer.flatMap(ref => ['refs/heads/' + ref, 'refs/tags/' + ref]);
@@ -115,23 +116,78 @@ function parse(input: string | SkillSource): Parsed {
   if (!owner || !repository) throw new Error('Invalid GitHub URL.');
   const r = repo(`https://github.com/${owner}/${repository}`);
   const directSkill = kind === 'blob' && path.at(-1) === 'SKILL.md';
-  const viewOnly = directSkill && (!url.search || url.search === '?plain=1') && (!url.hash || /^#L[0-9]+(?:-L[0-9]+)?$/.test(url.hash));
+  const manifest = kind === 'blob' && /(?:^|\/)(?:\.(?:claude|codex|cursor)-plugin\/(?:plugin|marketplace)|\.agents\/plugins\/marketplace|plugin|marketplace)\.json$/.test(path.join('/'))
+    ? path.join('/') : undefined;
+  const viewOnly = (directSkill || manifest) && (!url.search || url.search === '?plain=1') && (!url.hash || /^#L[0-9]+(?:-L[0-9]+)?$/.test(url.hash));
   if ((url.search || url.hash) && !viewOnly) throw new Error('Use a clean HTTPS GitHub URL.');
   if (!kind) return { ...r, subpath: '' };
-  if (!ref || (kind !== 'tree' && !directSkill) || !validPath([ref, ...path].join('/'))) {
+  if (!ref || (kind !== 'tree' && !directSkill && !manifest) || !validPath([ref, ...path].join('/'))) {
     throw new Error('Use a GitHub repository, skill folder or SKILL.md link.');
   }
   if (!/^[A-Za-z0-9][\w.-]*$/.test(ref)) throw new Error('Invalid GitHub ref.');
-  return { ...r, ref, subpath: (directSkill ? path.slice(0, -1) : path).join('/'), treeUrl: true, directSkill };
+  const folder = manifest ? manifest.replace(/(?:^|\/)(?:(?:\.(?:codex|claude|cursor)-plugin|\.agents\/plugins)\/)?(?:plugin|marketplace)\.json$/, '')
+    : (directSkill ? path.slice(0, -1) : path).join('/');
+  return { ...r, ref, subpath: folder, treeUrl: true, directSkill, manifest };
 }
-export async function fetchReferenceSource(input: string | SkillSource, stagingParent: string): Promise<{ root: string; repository: string; revision: string; trackingRef?: string; subpath: string; directSkill?: boolean; cleanup(): Promise<void> }> { const parsed = parse(input); await mkdir(stagingParent, { recursive: true }); const root = await mkdtemp(join(stagingParent, 'relay-source-')); try { if ((await run([...isolated, 'clone', '--no-checkout', '--depth', '1', '--no-recurse-submodules', parsed.cloneUrl, root])).code !== 0) throw new Error('GitHub clone failed.'); let revision = 'HEAD'; let trackingRef: string | undefined; if (parsed.ref) { await assertUnambiguous(parsed, root); if ((await run([...isolated, 'fetch', '--no-tags', '--depth', '1', 'origin', parsed.ref], root)).code !== 0) throw new Error('Branch names containing slashes are ambiguous in GitHub tree URLs; use an unambiguous commit SHA or repository URL.'); if ((await run(['rev-parse', '--verify', 'FETCH_HEAD^{commit}'], root)).code !== 0) throw new Error('Could not resolve requested GitHub ref.'); revision = 'FETCH_HEAD'; trackingRef = parsed.ref; } if ((await run([...isolated, 'checkout', '--detach', revision], root)).code !== 0) throw new Error('Could not check out the requested source revision.'); const commit = await run(['rev-parse', 'HEAD'], root); if (commit.code !== 0) throw new Error('Could not resolve source revision.'); await rm(join(root, '.git'), { recursive: true, force: true }); await assertSafeRoot(resolve(root, parsed.subpath || '.'), root); return { root, repository: parsed.repository, revision: commit.stdout.trim(), trackingRef, subpath: parsed.subpath, directSkill: parsed.directSkill, cleanup: () => rm(root, { recursive: true, force: true }) }; } catch (error) { await rm(root, { recursive: true, force: true }); throw error; } }
+export async function resolveSourceRevision(source: SkillSource): Promise<string> {
+  const { cloneUrl, ref } = parse(source);
+  if (ref && /^[a-f0-9]{40}$/i.test(ref)) return ref.toLowerCase();
+  const branch = ref ? 'refs/heads/' + ref : 'HEAD';
+  const tag = ref ? 'refs/tags/' + ref : undefined;
+  const result = await run([...isolated, 'ls-remote', '--exit-code', cloneUrl, branch, ...(tag ? [tag, tag + '^{}'] : [])], undefined, { timeoutMs: 12_000 });
+  const revisions = new Map(result.bytes.toString('utf8').trim().split('\n').map(line => {
+    const [sha, name] = line.split('\t');
+    return [name, sha] as const;
+  }));
+  const head = revisions.get(branch);
+  const tagged = tag && (revisions.get(tag + '^{}') || revisions.get(tag));
+  const sha = head || tagged;
+  if (result.code !== 0 || !sha || !/^[a-f0-9]{40}$/.test(sha) || (head && tagged && head !== tagged)) {
+    throw new Error('Could not verify the GitHub revision.');
+  }
+  return sha;
+}
+export async function fetchReferenceSource(input: string | SkillSource, stagingParent: string): Promise<{ root: string; repository: string; revision: string; trackingRef?: string; subpath: string; directSkill?: boolean; cleanup(): Promise<void> }> { const parsed = parse(input); await mkdir(stagingParent, { recursive: true }); const root = await mkdtemp(join(stagingParent, 'relay-source-')); try { if ((await run([...isolated, 'clone', '--no-checkout', '--depth', '1', '--no-recurse-submodules', parsed.cloneUrl, root])).code !== 0) throw new Error('GitHub clone failed.'); let revision = 'HEAD'; let trackingRef: string | undefined; if (parsed.ref) { await assertUnambiguous(parsed, root); if ((await run([...isolated, 'fetch', '--no-tags', '--depth', '1', 'origin', parsed.ref], root)).code !== 0) throw new Error('Branch names containing slashes are ambiguous in GitHub tree URLs; use an unambiguous commit SHA or repository URL.'); if ((await run(['rev-parse', '--verify', 'FETCH_HEAD^{commit}'], root)).code !== 0) throw new Error('Could not resolve requested GitHub ref.'); revision = 'FETCH_HEAD'; trackingRef = parsed.ref; } if ((await run([...isolated, 'checkout', '--detach', revision], root)).code !== 0) throw new Error('Could not check out the requested source revision.'); const commit = await run(['rev-parse', 'HEAD'], root); if (commit.code !== 0) throw new Error('Could not resolve source revision.'); await rm(join(root, '.git'), { recursive: true, force: true }); await assertSafeRoot(resolve(root, parsed.subpath || '.'), root);
+    if (parsed.manifest) {
+      const path = resolve(root, parsed.manifest);
+      await assertSafeRoot(path, root);
+      if (!(await lstat(path).catch(() => undefined))?.isFile()) throw new Error('The linked plugin manifest was not found at this revision.');
+    }
+    return { root, repository: parsed.repository, revision: commit.stdout.trim(), trackingRef, subpath: parsed.subpath, directSkill: parsed.directSkill, cleanup: () => rm(root, { recursive: true, force: true }) }; } catch (error) { await rm(root, { recursive: true, force: true }); throw error; } }
+
+// A check may inspect several skill directories from the same commit. Only
+// read-only consumers share a checkout, and each directory is still validated.
+export function checkSources(parent: string, inputs: SkillSource[], fetcher = fetchReferenceSource) {
+  const key = (input: SkillSource) => JSON.stringify([input.repository.toLowerCase(), input.trackingRef || '']);
+  const counts = new Map<string, number>();
+  for (const input of inputs) counts.set(key(input), (counts.get(key(input)) || 0) + 1);
+  const copies = new Map<string, ReturnType<typeof fetchReferenceSource>>();
+  return {
+    async read(input: SkillSource) {
+      const parsed = parse(input);
+      const id = key(input);
+      if ((counts.get(id) || 0) < 2) return fetcher(input, parent);
+      let copy = copies.get(id);
+      if (!copy) {
+        copy = fetcher({ ...input, subpath: '' }, parent);
+        copies.set(id, copy);
+      }
+      const source = await copy;
+      await assertSafeRoot(resolve(source.root, parsed.subpath || '.'), source.root);
+      return { ...source, subpath: parsed.subpath, cleanup: async () => {} };
+    },
+    async dispose() {
+      const settled = await Promise.allSettled(copies.values());
+      copies.clear();
+      await Promise.all(settled.flatMap(item => item.status === 'fulfilled' ? [item.value.cleanup()] : []));
+    },
+  };
+}
 
 export async function fetchSource(input: string | SkillSource, stagingParent: string) {
   const source = await fetchReferenceSource(input, stagingParent);
   try {
-    // Recorded sources can update an explicit standalone export from a plugin repository.
-    await discoverSkills(source.root, source.subpath, typeof input !== 'string');
-    await gitTreeHash(resolve(source.root, source.subpath || '.'));
+    await inspectInstallSource(source.root, source.subpath, source.directSkill);
     return source;
   } catch (error) { await source.cleanup(); throw error; }
 }

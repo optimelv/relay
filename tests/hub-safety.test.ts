@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { cp, lstat, mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { cp, lstat, mkdtemp, mkdir, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { createHub } from '../server/hub.js';
+import { fingerprint } from '../server/files.js';
 import { createAgentsAdapter } from '../server/agents.js';
 import { createAccountPluginService } from '../server/account-plugins.js';
 import type { AgentsAdapter } from '../server/agent-contract.js';
@@ -237,3 +239,67 @@ test('original account service unknown outcome is journaled without undo, retry 
     assert.deepEqual(calls.filter(method => /plugin\/(install|uninstall)$/.test(method)), ['plugin/install']);
   } finally { await hub?.dispose(); await f.cleanup(); }
 });
+
+test('warm launch returns a read-only snapshot before inventory and refresh clears it', async () => {
+  const f = await fixture();
+  let hub;
+  try {
+    const item = await f.add();
+    hub = await createHub({ ...f, cacheStartup: true });
+    await hub.scan();
+    await hub.dispose();
+    f.resetScans();
+    hub = await createHub({ ...f, cacheStartup: true });
+    const cached = await hub.initialSnapshot();
+    assert.equal(f.scans, 0);
+    assert.equal(cached.cached, true);
+    assert.equal(cached.packages[0].installations[0].enabled, null);
+    assert.equal(cached.packages[0].installations[0].id, item.id);
+    const live = await hub.scan();
+    assert.equal(live.cached, undefined);
+    assert.equal(live.packages[0].installations[0].enabled, true);
+  } finally { await hub?.dispose(); await f.cleanup(); }
+});
+
+for (const phase of ['after-backup', 'after-replacement', 'during-undo', 'local-edit'] as const) {
+  test('startup recovers exact standalone backups and preserves foreign edits: ' + phase, async () => {
+    const f = await fixture();
+    let hub;
+    try {
+      const item = await f.add();
+      const target = dirname(item.path);
+      const id = randomUUID();
+      const dir = join(f.dataDir, 'operations', id);
+      const backup = join(dir, '0');
+      const original = await readFile(item.path, 'utf8');
+      const before = await fingerprint(target);
+      await mkdir(dir, { recursive: true });
+      await rename(target, backup);
+      await cp(backup, target, { recursive: true });
+      await writeFile(item.path, skill(item.name, 'upstream change'));
+      const plannedAfter = await fingerprint(target);
+      const temporary = phase === 'after-backup' ? join(f.root, '.relay-' + randomUUID()) : undefined;
+      if (phase === 'after-backup' || phase === 'during-undo') await rename(target, temporary || join(dir, '0.undone'));
+      if (phase === 'local-edit') await writeFile(item.path, skill(item.name, 'local edit'));
+      await writeFile(join(dir, 'operation.json'), JSON.stringify({
+        id, standalone: true, kind: 'update', complete: phase === 'during-undo', undoPending: phase === 'during-undo',
+        steps: [{ target, root: f.root, backup, before, after: phase === 'during-undo' ? plannedAfter : 'pending', plannedAfter, temporary }],
+      }));
+      hub = await createHub(f);
+      const result = (await hub.initialSnapshot()).recovery?.[0];
+      assert.equal(result?.status, phase === 'local-edit' ? 'needs-review' : 'restored');
+      if (phase === 'local-edit') {
+        assert.equal(await readFile(item.path, 'utf8'), skill(item.name, 'local edit'));
+        assert.equal(await fingerprint(backup), before);
+        assert.equal(hub.recoveryJournal(id), join(dir, 'operation.json'));
+      } else {
+        assert.equal(await readFile(item.path, 'utf8'), original);
+        assert.equal((await journal(f.dataDir)).undone, true);
+        if (temporary) {
+          await assert.rejects(lstat(temporary), { code: 'ENOENT' });
+          assert.equal(await fingerprint(join(dir, '0.staged')), plannedAfter);
+        }
+      }
+    } finally { await hub?.dispose(); await f.cleanup(); }
+  });
+}

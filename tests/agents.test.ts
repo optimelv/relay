@@ -422,3 +422,37 @@ test('an unreadable individual skill retains only its previous confirmed row', a
     assert.equal(failed.installations.find(item => item.name === 'addon-skill')!.staleAt, undefined);
   } finally { await rm(home, { recursive: true, force: true }); }
 });
+
+test('Claude reports unknown for malformed user or project settings, then recovers without writes', async () => {
+  const { home, project } = await fixture();
+  const adapter = createAgentsAdapter({ home, run: async () => ({ stdout: '2.1.295\n', stderr: '', code: 0 }), codexSkills: async () => ({ data: [] }) });
+  try {
+    for (const [file, invalid] of [[join(home, '.claude', 'settings.json'), '{'], [join(project, '.claude', 'settings.local.json'), '{"skillOverrides":[]}']]) {
+      const saved = await readFile(file);
+      await writeFile(file, invalid);
+      const broken = await adapter.inventory(project);
+      assert.ok(broken.warnings.some(w => w.includes(file)));
+      const skill = broken.installations.find(i => i.name === 'personal')!;
+      assert.equal(skill.enabled, null);
+      assert.equal(skill.mode, undefined);
+      assert.equal(await readFile(file, 'utf8'), invalid);
+      await writeFile(file, saved);
+      assert.equal((await adapter.inventory(project)).installations.find(i => i.name === 'personal')!.enabled, false);
+    }
+  } finally { await rm(home, { recursive: true, force: true }); }
+});
+
+test('native inventory hides only Relay temporary directories while a replacement is being prepared', async () => {
+  const { home } = await fixture();
+  try {
+    const stage = '.relay-00000000-0000-4000-abcd-000000000000';
+    for (const name of [stage, '.relay-normal']) {
+      const path = join(home, '.claude', 'skills', name);
+      await mkdir(path); await writeFile(join(path, 'SKILL.md'), skill(name));
+    }
+    const adapter = createAgentsAdapter({ home, run: async () => ({ stdout: '2.1.295\n', stderr: '', code: 0 }), codexSkills: async () => ({data:[{cwd:home, errors:[], skills:[{name:stage,enabled:true,scope:'user',path:join(home,'.agents','skills',stage,'SKILL.md')}]}]}) });
+    const data = await adapter.inventory();
+    assert.ok(data.installations.some(i => i.name === '.relay-normal'));
+    assert.equal(data.installations.filter(i => i.name === stage).length, 0);
+  } finally { await rm(home, { recursive: true, force: true }); }
+});

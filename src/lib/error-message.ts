@@ -9,7 +9,7 @@ export function reviewSummary(summary: string, warnings: string[]) {
 
 export function sourceReviewError(error: string) {
   if (/Plugin manifest is not a standalone skill source/.test(error)) {
-    return { summary: 'This source belongs to a plugin. Install it through your agent’s plugin marketplace.', field: undefined };
+    return { summary: 'Link a single skill folder or install the plugin through your agent’s plugin marketplace.', field: undefined };
   }
   if (/Use (?:an?|a clean) HTTPS GitHub|Repository must be exactly|Expected a clean public GitHub|Use a GitHub repository|ambiguous branch\/path/i.test(error)) {
     return { summary: 'Use a public GitHub repository, skill folder, or SKILL.md link. Check the address and branch.', field: 'repository' as const };

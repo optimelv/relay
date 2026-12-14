@@ -238,3 +238,109 @@ test('shared repository snapshots retain each owner update state through checks,
     assert.equal(await readFile(codex.path, 'utf8'), body('old'));
   } finally { await f.cleanup(); }
 });
+
+test('one repository check verifies eight distinct skills without eight fetches or rescans', async () => {
+  const f = await fixture();
+  try {
+    for (let n = 2; n <= 8; n++) {
+      const dir = join(f.source, 'skill-' + n);
+      await mkdir(dir); await writeFile(join(dir, 'SKILL.md'), body(String(n)).replace('name: one', 'name: skill-' + n));
+    }
+    const plan = await f.hub.previewInstall({ url: 'https://github.com/fixture/skills', agent: 'codex', scope: 'user' });
+    await f.hub.applyPlan(plan.id, plan.items!.map(item => item.id));
+    await f.changeSource(); await f.hub.configureUpdates({ mode: 'check' });
+    let before = f.counts;
+    const manual = await f.hub.checkUpdates();
+    const counts = () => ({ fetches: f.counts.fetched - before.fetched, scans: f.counts.scanned - before.scanned });
+    const first = counts();
+    assert.equal(manual.skillUpdateCheck?.checked, 8);
+    assert.deepEqual(manual.packages.flatMap(p => p.installations).filter(i => i.updateState === 'available').map(i => i.name), ['one']);
+    before = f.counts;
+    const run = await f.hub.runAutomaticUpdates();
+    const second = counts();
+    console.log('8 skills', { manual: first, automatic: second });
+    assert.equal(results(run).filter(row => row.status === 'current').length, 7);
+    assert.equal(results(run).filter(row => row.status === 'available').length, 1);
+    assert.deepEqual(first, { fetches: 1, scans: 2 });
+    assert.deepEqual(second, first);
+    assert.deepEqual((await readdir(f.base)).filter(file => file.startsWith('stage-')), []);
+  } finally { await f.cleanup(); }
+});
+
+test('reverting a local edit restores a previously available update, without calling upstream', async () => {
+  const f = await fixture();
+  try {
+    const item = await f.install(); await f.changeSource(); await f.hub.checkUpdates();
+    const before = f.counts.fetched;
+    await writeFile(item.path, body('edited'));
+    assert.equal((await f.hub.scan()).packages[0].updateState, 'modified');
+    await writeFile(item.path, body('old'));
+    assert.equal((await f.hub.scan()).packages[0].updateState, 'available');
+    assert.equal(f.counts.fetched, before);
+  } finally { await f.cleanup(); }
+});
+
+test('recent undo outlives a second check and restart and stays successful after a failed refresh', async () => {
+  const f = await fixture();
+  try {
+    const item = await f.install(); await f.changeSource();
+    await f.hub.configureUpdates({ mode: 'auto' });
+    const run = await f.hub.runAutomaticUpdates();
+    const id = results(run)[0].undoId!;
+    assert.equal(run.recentChanges?.[0].undoId, id);
+    f.advance();
+    const current = await f.hub.runAutomaticUpdates();
+    assert.equal(results(current)[0].undoId, undefined);
+    assert.equal(current.recentChanges?.[0].undoId, id);
+    await f.restart();
+    assert.equal((await f.hub.scan()).recentChanges?.[0].undoId, id);
+    const original = f.agents.inventory;
+    f.agents.inventory = async () => { throw Error('temporarily offline'); };
+    const undo = await f.hub.undo(id);
+    assert.match(undo.message, /restored/);
+    assert.equal(undo.snapshot.cached, true);
+    assert.ok(undo.snapshot.warnings.some(w => /refresh failed/i.test(w)));
+    assert.equal(undo.snapshot.recentChanges?.some(c => c.undoId === id), false);
+    assert.equal(await readFile(item.path, 'utf8'), body('old'));
+    f.agents.inventory = original;
+    await assert.rejects(f.hub.undo(id), /cannot be undone/);
+    assert.ok(!(await f.hub.scan()).cached);
+  } finally { await f.cleanup(); }
+});
+
+test('failed cross-device backup cleans up its own partial replacement, preserving existing skills', async t => {
+  const { default: fs } = await import('node:fs/promises');
+  const { syncBuiltinESMExports } = await import('node:module');
+  const f = await fixture();
+  const original = fs.rename;
+  try {
+    const item = await f.install(); await f.changeSource();
+    const plan = await f.hub.previewAction({ action: 'update', installationId: item.id });
+    const target = join(item.path, '..');
+    const mock = t.mock.method(fs, 'rename', async (a: string, b: string) => {
+      if (a === target) throw Object.assign(new Error('cross-device backup'), { code: 'EXDEV' });
+      await original(a,b);
+    });
+    syncBuiltinESMExports();
+    try { await assert.rejects(f.hub.applyPlan(plan.id), /cross-device/); }
+    finally { mock.mock.restore(); syncBuiltinESMExports(); }
+    assert.equal(await readFile(item.path, 'utf8'), body('old'));
+    assert.deepEqual(await readdir(join(target,'..')), ['one']);
+  } finally { await f.cleanup(); }
+});
+
+test('project removal history is scoped and personal history is available independently', async () => {
+  const f = await fixture();
+  try {
+    await f.install();
+    const projectId = (await f.hub.addProject(f.projectA)).selectedProjectId!;
+    const item = await f.install('codex', projectId);
+    const plan = await f.hub.previewAction({ action: 'remove', installationId: item.id, projectId });
+    assert.equal(plan.targetScope, 'Project / project-a');
+    const change = await f.hub.applyPlan(plan.id);
+    assert.deepEqual(change.snapshot.recentChanges?.map(row => row.scope), ['Project / project-a', 'Personal']);
+    assert.deepEqual((await f.hub.scan(null)).recentChanges?.map(row => row.scope), ['Personal']);
+    await f.hub.scan(projectId); await f.hub.undo(change.undoId!);
+    assert.equal(await readFile(item.path, 'utf8'), body('old'));
+  } finally { await f.cleanup(); }
+});

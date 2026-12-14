@@ -10,20 +10,20 @@ test('agent availability has an accessible label and title alongside the existin
   const html = renderToStaticMarkup(createElement(AgentStatusLine, { status: { name: 'Codex', available: true, version: 'codex-cli 0.165.0' } }));
   assert.match(html, /role="img" aria-label="Codex available"/);
   assert.match(html, /title="Codex available\. codex-cli 0\.165\.0"/);
-  assert.match(html, /<span>Codex<\/span><small>0\.165\.0<\/small>/);
+  assert.match(html, /<span>Codex<\/span><small title="codex-cli 0\.165\.0">0\.165\.0<\/small>/);
 });
 
 test('unavailable agents expose their state without a version or an error', () => {
   const html = renderToStaticMarkup(createElement(AgentStatusLine, { status: { name: 'Claude Code', available: false } }));
   assert.match(html, /title="Claude Code unavailable"/);
   assert.match(html, /role="img" aria-label="Claude Code unavailable"/);
-  assert.doesNotMatch(html, /<small>/);
+  assert.doesNotMatch(html, /<small(?:\s|>)/);
 });
 
 test('unavailable agents retain their concrete error in the status tooltip', () => {
   const html = renderToStaticMarkup(createElement(AgentStatusLine, { status: { name: 'Codex', available: false, version: '0.165.0', error: 'Executable could not be started.' } }));
   assert.match(html, /title="Codex unavailable\. Executable could not be started\."/);
-  assert.match(html, /<small>0\.165\.0<\/small>/);
+  assert.match(html, /<small title="0\.165\.0">0\.165\.0<\/small>/);
 });
 
 test('scan age uses the current clock and keeps the existing minute and hour labels', context => {

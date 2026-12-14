@@ -135,3 +135,31 @@ test('agents can verify source candidates without native writes, update baseline
     await assert.rejects(hub.agentCall({ tool: 'sources_check', input: { sources: [{ repository: 'https://evil.example/owner/repo' }] } }));
   } finally { await hub?.dispose(); await rm(f.base, { recursive: true, force: true }); }
 });
+
+test('explicit verification cannot send an unrelated installed name or follow a declared origin', async () => {
+  const f = await fixture();
+  const requests: string[] = [];
+  const path = join(f.home, '.agents', 'skills', 'private-client', 'SKILL.md');
+  await mkdir(join(path, '..'), { recursive: true });
+  await writeFile(path, skill('private-client') + 'https://github.com/private-client/private-workflow');
+  f.agents.inventory = async () => ({ agents: [], installations: [{ id: 'local', name: 'private-client', description: '', agent: 'codex', scope: 'user', path, enabled: true }], warnings: [] });
+  const hub = await createHub({
+    ...f, onLibraryChanged: () => {},
+    catalogSearch: async ({ query }) => { requests.push(query); return []; },
+    repositorySearch: async () => { requests.push('search'); return []; },
+    repositoryUpstream: async () => { requests.push('upstream'); return ''; },
+    historyLookup: async () => { requests.push('history'); throw Error('Unexpected request'); },
+    sourceFetcher: async value => {
+      const repository = typeof value === 'string' ? value : value.repository;
+      requests.push(repository);
+      return f.sourceFetcher(repository);
+    },
+  });
+  try {
+    await hub.agentCall({ tool: 'sources_check', input: {} });
+    assert.deepEqual(requests, []);
+    const repository = 'https://github.com/acme/skills';
+    await hub.agentCall({ tool: 'sources_check', input: { sources: [{ repository }] } });
+    assert.deepEqual(requests, [repository]);
+  } finally { await hub.dispose(); await rm(f.base, { recursive: true, force: true }); }
+});

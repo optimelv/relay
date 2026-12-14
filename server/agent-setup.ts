@@ -82,10 +82,18 @@ export function createAgentSetup({ home, launcher, bundledMcp, command, env = pr
     return 'unknown';
   }
 
+  // These paths disappear on eject or when macOS relaunches a translocated app.
+  async function launcherIssue(): Promise<'not-packaged' | 'installer' | undefined> {
+    if (!await access(launcher, constants.X_OK).then(() => true, () => false)) return 'not-packaged';
+    const background = join(launcher, '../../../..', '.background/installer.tiff');
+    if (launcher.includes('/AppTranslocation/') || await lstat(background).then(s => s.isFile(), () => false)) return 'installer';
+  }
+
   async function status(id: AgentId): Promise<AgentSetupStatus> {
     const binary = command(id);
     if (!isAbsolute(binary)) return { id, installed: false, auth: 'unknown', tools: 'unavailable' };
-    const [auth, tools] = await Promise.all([authStatus(id, binary), toolsStatus(id, binary)]);
+    const issue = await launcherIssue();
+    const [auth, tools] = await Promise.all([authStatus(id, binary), issue ?? toolsStatus(id, binary)]);
     return { id, installed: true, auth, tools };
   }
 
@@ -102,8 +110,8 @@ export function createAgentSetup({ home, launcher, bundledMcp, command, env = pr
     transport.stderr?.on('data', () => undefined);
     try {
       await client.connect(transport, { timeout: 8_000 });
-      const { tools } = await client.listTools(undefined, { timeout: 8_000 });
-      if (!tools.some(tool => tool.name === 'library_list')) throw new Error('Missing library tool.');
+      const response = await client.callTool({ name: 'status_ping', arguments: {} }, { timeout: 8_000 });
+      if (response.isError || !z.object({ ready: z.literal(true) }).safeParse(response.structuredContent).success) throw new Error('Relay service did not respond.');
     } catch { throw new Error('Relay tools could not start. Try again from the installed Relay app.'); }
     finally { await client.close().catch(() => undefined); }
   }
@@ -134,10 +142,12 @@ export function createAgentSetup({ home, launcher, bundledMcp, command, env = pr
           await run(binary, id === 'codex' ? ['login'] : ['auth', 'login'], 300_000).catch(() => null);
           if (await authStatus(id, binary) !== 'signed-in') throw new Error(`Sign-in did not finish. Complete the ${agent.name} browser sign-in and try again.`);
         } else {
+          const issue = await launcherIssue();
+          if (issue === 'installer') throw new Error('Move Relay to Applications and open it there to enable tools.');
+          if (issue === 'not-packaged') throw new Error('Open the installed Relay app to enable tools.');
           const current = await toolsStatus(id, binary);
           if (current !== 'missing' && current !== 'enabled') throw new Error('The current MCP configuration could not be verified. Relay left it as it was.');
           if (action === 'test' && current !== 'enabled') throw new Error('Enable Relay tools first.');
-          await access(launcher, constants.X_OK).catch(() => { throw new Error('Open the installed Relay app to enable tools.'); });
           await testConnection();
           if (current === 'missing') {
             const args = id === 'codex'

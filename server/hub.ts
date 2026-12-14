@@ -6,9 +6,10 @@ import { chmod, cp, lstat, mkdir, readFile, readdir, realpath, rename, rm, write
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { AgentUpdater, AgentUpdatePin } from './agent-updates.js';
 import type { AgentInventory, AgentsAdapter, ModeChange } from './agent-contract.js';
-import type { AgentStatus, AgentUpdate, AgentUpdateJob, ActionRequest, AutomaticUpdateResult, AutomaticUpdatesPolicy, ConfigureUpdatesRequest, ConfigureDescriptionsRequest, DescriptionSettings, Collection, Installation, OperationResult, PackageRecord, Project, ReviewPlan, SkillSource, Snapshot, ScanPhase } from '../src/shared/types.js';
-import { assertSafeRoot, fingerprint, gitTreeHash, snapshotDiff, discoverSkills } from './files.js';
-import { fetchSource } from './github.js';
+import type { AgentStatus, AgentUpdate, AgentUpdateJob, ActionRequest, AutomaticUpdateResult, AutomaticUpdatesPolicy, ConfigureUpdatesRequest, ConfigureDescriptionsRequest, DescriptionSettings, Collection, Installation, OperationResult, PackageRecord, Project, ReviewPlan, SkillSource, Snapshot, ScanPhase, RecoveryResult } from '../src/shared/types.js';
+import { assertSafeRoot, fingerprint, gitTreeHash, snapshotDiff } from './files.js';
+import { inspectInstallSource } from './install-source.js';
+import { checkSources, fetchReferenceSource, fetchSource, resolveSourceRevision } from './github.js';
 import { parseToolRequest } from './tools.js';
 import { createPackageIdentityResolver } from './package-identity.js';
 import { readGitOrigins } from './git-provenance.js';
@@ -19,17 +20,18 @@ import { nativeAgentRoot } from './native-roots.js';
 import { codexAccountCacheSchema, type CodexAccountCache } from './codex-installed.js';
 import { createDescriptionAgent, type DescribeSkills } from './description-agent.js';
 import { createSkillDescriptions } from './skill-descriptions.js';
+import { installationScope, projectScope } from '../src/shared/installation-scope.js';
 import { organizePackage } from '../src/shared/library-organization.js';
 
 type SourceResult = Awaited<ReturnType<typeof fetchSource>>;
 type RecordInfo = { source: SkillSource; baseline?: string; skillHash?: string; state?: PackageRecord['updateState'] };
 type PackageGroup = { id: string; name: string; installationIds: string[] };
 type Metadata = { publicSourceLookup?: boolean; descriptions?: DescriptionSettings; automaticUpdates?: AutomaticUpdatesPolicy; updateCheckedAt?: Record<string, string>; updateAttemptAt?: string; packageMembership?: Record<string, string>; packageGroups?: PackageGroup[]; projects: Project[]; collections: Collection[]; records: Record<string, RecordInfo> };
-type Step = { target: string; backup: string; before: string; after: string; root: string; previousRecord?: RecordInfo; restored?: boolean; preserve?: boolean };
+type Step = { target: string; backup: string; before: string; after: string; root: string; previousRecord?: RecordInfo; plannedAfter?: string; temporary?: string; restored?: boolean; preserve?: boolean };
 type AccountJournal = { pin: AccountPluginPin; after?: AccountPluginState | null; status: 'intent' | 'confirmed' | 'failed' | 'unknown'; undoStatus?: 'intent' | 'confirmed' | 'failed' | 'unknown' };
-type Operation = { id: string; kind: ReviewPlan['kind']; steps: Step[]; complete: boolean; undone?: boolean; adoption?: { path: string; before?: RecordInfo; after: RecordInfo }; accountPlugin?: AccountJournal };
-type PrivatePlan = { contextProject?: Project; adoption?: RecordInfo; accountPlugin?: AccountPluginPin; nativePlugin?: NativePluginPin; agentUpdate?: AgentUpdatePin; projectId?: string | null; view: ReviewPlan; installation?: Installation; change?: ModeChange; settingsPath?: string; expected?: string; root?: string; source?: SourceResult; candidates?: Array<{ id: string; path: string; target: string; subpath: string; stagedHash: string }> };
-export interface HubEnvironment { describeSkills?: DescribeSkills; home: string; dataDir: string; agents: AgentsAdapter; accountPlugins?: AccountPluginService; nativePlugins?: NativePluginInstaller; agentUpdater?: AgentUpdater; sourceFetcher?: typeof fetchSource; onLibraryChanged?: () => void; updateClock?: () => number; updatePollMs?: number; catalogSearch?: Parameters<typeof createPackageIdentityResolver>[0]['catalogSearch']; repositorySearch?: Parameters<typeof createPackageIdentityResolver>[0]['repositorySearch']; historyLookup?: Parameters<typeof createPackageIdentityResolver>[0]['historyLookup']; repositoryUpstream?: Parameters<typeof createPackageIdentityResolver>[0]['repositoryUpstream'] }
+type Operation = { id: string; kind: ReviewPlan['kind']; steps: Step[]; complete: boolean; standalone?: boolean; undoPending?: boolean; undone?: boolean; adoption?: { path: string; before?: RecordInfo; after: RecordInfo }; accountPlugin?: AccountJournal };
+type PrivatePlan = { explicitSource?: boolean; contextProject?: Project; adoption?: RecordInfo; accountPlugin?: AccountPluginPin; nativePlugin?: NativePluginPin; agentUpdate?: AgentUpdatePin; projectId?: string | null; view: ReviewPlan; installation?: Installation; change?: ModeChange; settingsPath?: string; expected?: string; root?: string; source?: SourceResult; candidates?: Array<{ id: string; path: string; target: string; subpath: string; stagedHash: string }> };
+export interface HubEnvironment { describeSkills?: DescribeSkills; home: string; dataDir: string; agents: AgentsAdapter; accountPlugins?: AccountPluginService; nativePlugins?: NativePluginInstaller; agentUpdater?: AgentUpdater; sourceFetcher?: typeof fetchSource; cacheStartup?: boolean; onLibraryChanged?: () => void; updateClock?: () => number; updatePollMs?: number; catalogSearch?: Parameters<typeof createPackageIdentityResolver>[0]['catalogSearch']; repositorySearch?: Parameters<typeof createPackageIdentityResolver>[0]['repositorySearch']; historyLookup?: Parameters<typeof createPackageIdentityResolver>[0]['historyLookup']; repositoryUpstream?: Parameters<typeof createPackageIdentityResolver>[0]['repositoryUpstream'] }
 const packageId = (key: string) => createHash('sha256').update(key).digest('hex').slice(0, 24);
 const within = (path: string, root: string) => path === root || (!relative(root, path).startsWith(`..${sep}`) && relative(root, path) !== '..' && !isAbsolute(relative(root, path)));
 
@@ -76,11 +78,14 @@ async function ownsModeChange(step: Step, change: ModeChange): Promise<boolean> 
 
 export async function createHub(env: HubEnvironment) {
   const dataDir = resolve(env.dataDir);
-  const nativePlugins = env.nativePlugins || createNativePluginInstaller({ home: env.home, dataDir });
+  const nativePlugins = env.nativePlugins || createNativePluginInstaller({ home: env.home, dataDir, sourceFetcher: env.sourceFetcher });
   const accountPlugins = env.accountPlugins || createAccountPluginService({ cwd: env.home });
   await mkdir(dataDir, { recursive: true, mode: 0o700 });
   const metadataPath = join(dataDir, 'library.json');
   const accountCachePath = join(dataDir, 'codex-account-inventory.json');
+  const startupPath = join(dataDir, 'startup-library.json');
+  const stagingPath = join(dataDir, 'staging');
+  const recovery: RecoveryResult[] = [];
   let accountCache: CodexAccountCache | undefined;
   let cacheWarning: string | undefined;
   try {
@@ -150,6 +155,143 @@ export async function createHub(env: HubEnvironment) {
     if (!found || item.pluginId || item.scope === 'managed' || item.scope === 'plugin' || item.readOnlyReason) throw new Error(item.readOnlyReason || 'This installation is owned by its agent/plugin and cannot be replaced by Relay.');
     return found;
   }
+  // Use the journals we already read for crash recovery. A later check or a
+  // dismissed toast must not be able to erase a reversible local change.
+  const history = new Map<string, { at: number; paths: string[]; kind: 'install' | 'update' | 'remove' | 'adopt' }>();
+  function rememberChange(op: Operation, at = Date.now()) {
+    if (!op.complete || op.undone || op.standalone === false || op.steps.some(step => step.preserve)) return;
+    if (op.kind !== 'install' && op.kind !== 'update' && op.kind !== 'remove' && op.kind !== 'adopt') return;
+    const paths = op.adoption ? [dirname(op.adoption.path)] : op.steps.map(step => step.target);
+    if (paths.length && paths.every(path => typeof path === 'string' && isAbsolute(path))) history.set(op.id, { at, paths, kind: op.kind });
+  }
+  function recentChanges(id: string | null) {
+    const active = project(id);
+    const roots = new Map<string, { agent: Installation['agent']; scope: string }>();
+    for (const agent of ['codex', 'claude'] as const) {
+      for (const root of skillRoots(agent, true).slice(0, agent === 'codex' ? 2 : 1)) roots.set(root, { agent, scope: 'Personal' });
+      if (active) {
+        const target = { agent, scope: projectScope(active.path) };
+        roots.set(skillRoot(agent, active.path), target);
+        if (agent === 'codex') roots.set(join(active.path, '.codex', 'skills'), target);
+      }
+    }
+    const seen = new Set<string>();
+    const changes: NonNullable<Snapshot['recentChanges']> = [];
+    for (const [undoId, { at, paths, kind }] of [...history].reverse().sort((a, b) => b[1].at - a[1].at)) {
+      const root = dirname(paths[0]);
+      const target = roots.get(root);
+      if (!target || !paths.every(path => dirname(path) === root)) continue;
+      const superseded = paths.some(path => seen.has(path));
+      paths.forEach(path => seen.add(path));
+      if (superseded) continue;
+      changes.push({ undoId, kind, ...target, at: new Date(at).toISOString(), name: paths.length === 1 ? basename(paths[0]) : `${paths.length} skills` });
+      if (changes.length === 10) break;
+    }
+    return changes;
+  }
+  async function recoverInterruptedOperations() {
+    const base = join(dataDir, 'operations');
+    await assertSafeRoot(base, dataDir);
+    const entries = await readdir(base, { withFileTypes: true }).catch(error => {
+      if (error?.code === 'ENOENT') return [];
+      throw error;
+    });
+    const roots = [...skillRoots('codex', true), ...skillRoots('claude', true)];
+    const isHash = (value: string) => value === 'absent' || /^[a-f0-9]{64}$/.test(value);
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !z.uuid().safeParse(entry.name).success) continue;
+      const dir = join(base, entry.name);
+      const path = join(dir, 'operation.json');
+      let name = 'Skill change';
+      try {
+        await assertSafeRoot(path, base);
+        const stat = await lstat(path);
+        if (!stat.isFile() || stat.size > 5_000_000) throw new Error('Invalid journal file');
+        const operation = await readJson(path) as Operation;
+        if (operation.id !== entry.name || typeof operation.complete !== 'boolean' || !Array.isArray(operation.steps)) throw new Error('Invalid journal');
+        if (operation.complete && !operation.undoPending) { rememberChange(operation, stat.mtimeMs); continue; }
+        if (!operation.steps.length) continue;
+        name = basename(operation.steps[0].target);
+        if (operation.standalone === false || operation.accountPlugin || operation.adoption || !['install', 'update', 'remove'].includes(operation.kind)) throw new Error('Requires manual recovery');
+        const checks = [];
+        for (const [index, step] of operation.steps.entries()) {
+          if (!roots.includes(step.root) || dirname(step.target) !== step.root || basename(step.target).startsWith('.') ||
+            step.target !== join(step.root, basename(step.target)) || step.backup !== join(dir, String(index)) ||
+            step.preserve || !isHash(step.before)) throw new Error('Invalid journal destination');
+          await assertSafeRoot(step.target, step.root);
+          await assertSafeRoot(step.backup, dir);
+          const current = await fingerprint(step.target);
+          const backup = await fingerprint(step.backup);
+          const intended = step.plannedAfter ?? step.after;
+          const archive = step.backup + '.interrupted';
+          if (step.temporary) {
+            if (dirname(step.temporary) !== step.root || !/^\.relay-[a-f0-9-]{36}$/.test(basename(step.temporary))) throw new Error('Invalid staging path');
+            await assertSafeRoot(step.temporary, step.root);
+            if (await fingerprint(step.temporary) !== 'absent' && await fingerprint(step.backup + '.staged') !== 'absent') throw new Error('Archived stage already exists');
+          }
+          if (current !== step.before && (backup !== step.before || (current !== 'absent' && current !== intended))) throw new Error('Local files changed');
+          if (current !== step.before && current !== 'absent' && await fingerprint(archive) !== 'absent') throw new Error('Archived files already exist');
+          const recordPath = join(step.target, 'SKILL.md');
+          const record = metadata.records[recordPath];
+          if (record && !isDeepStrictEqual(record, step.previousRecord) && record.baseline !== intended) throw new Error('Source record changed');
+          checks.push({ step, current, backup, archive, recordPath });
+        }
+        for (const { step, current, backup, archive, recordPath } of checks.reverse()) {
+          if (step.temporary && await fingerprint(step.temporary) !== 'absent') {
+            await rename(step.temporary, step.backup + '.staged');
+          }
+          if (current !== step.before) {
+            if (await fingerprint(step.target) !== current || await fingerprint(step.backup) !== backup) throw new Error('Files changed during recovery');
+            if (current !== 'absent') await rename(step.target, archive);
+            if (step.before !== 'absent') {
+              if (await fingerprint(step.target) !== 'absent') throw new Error('Installation reappeared during recovery');
+              await rename(step.backup, step.target);
+            }
+          }
+          if (step.previousRecord) metadata.records[recordPath] = step.previousRecord;
+          else delete metadata.records[recordPath];
+        }
+        for (const result of policy.lastRun?.results || []) if (result.undoId === operation.id) delete result.undoId;
+        await save();
+        operation.complete = true;
+        operation.undone = true;
+        delete operation.undoPending;
+        await atomicJson(path, operation);
+        recovery.push({ id: entry.name, name, status: 'restored' });
+      } catch {
+        recovery.push({ id: entry.name, name, status: 'needs-review' });
+      }
+    }
+  }
+  async function initialSnapshot(): Promise<Snapshot> {
+    const initial: Snapshot = {
+      cached: true, recovery: [...recovery], projects: metadata.projects, collections: metadata.collections,
+      agents: [{ id: 'codex', name: 'Codex', available: false }, { id: 'claude', name: 'Claude Code', available: false }],
+      packages: [], selectedProjectId: null, scannedAt: '', warnings: [],
+    };
+    if (!env.cacheStartup) return initial;
+    try {
+      const stat = await lstat(startupPath);
+      if (!stat.isFile() || stat.size > 8_000_000) return initial;
+      const cache = await readJson(startupPath) as Pick<Snapshot, 'packages' | 'scannedAt'> | undefined;
+      if (!cache || !z.iso.datetime().safeParse(cache.scannedAt).success || !Array.isArray(cache.packages)) return initial;
+      if (!cache.packages.every(pack => pack && typeof pack.id === 'string' && typeof pack.name === 'string' &&
+        typeof pack.description === 'string' && Array.isArray(pack.collectionIds) && Array.isArray(pack.installations) &&
+        pack.installations.every(item => item && typeof item.id === 'string' && typeof item.name === 'string' &&
+          typeof item.description === 'string' && typeof item.path === 'string' && ['codex', 'claude'].includes(item.agent)))) return initial;
+      return { ...initial, scannedAt: cache.scannedAt, packages: cache.packages };
+    } catch { return initial; }
+  }
+
+  async function cachePersonalSnapshot(snapshot: Snapshot) {
+    if (!env.cacheStartup || snapshot.selectedProjectId !== null || snapshot.warnings.some(warning => /could not read|permission denied|unreadable/i.test(warning))) return;
+    const packages = snapshot.packages.filter(pack => !pack.installations.some(item => item.pluginOrigin === 'account'))
+      .map(pack => ({ ...pack, updateState: 'unknown', installations: pack.installations.map(item => ({
+        ...item, enabled: null, mode: undefined, updateState: 'unknown', adoptableSource: undefined,
+      })) }));
+    await atomicJson(startupPath, { packages, scannedAt: snapshot.scannedAt }).catch(() => undefined);
+  }
+
   function sourceFor(item: Installation) {
     return metadata.records[item.path];
   }
@@ -243,12 +385,13 @@ export async function createHub(env: HubEnvironment) {
         const unchanged = Boolean(info.baseline && await fingerprint(dirname(item.path)).catch(() => '') === info.baseline);
         const skillHash = createHash('sha256').update(await readFile(item.path).catch(() => Buffer.alloc(0))).digest('hex');
         if (unchanged) info.skillHash ||= skillHash;
-        if (!unchanged) info.state = info.baseline ? 'modified' : 'unknown';
-        else if (info.state === 'modified') info.state = 'current';
+        // Local drift is a view of this scan. Keep the last confirmed upstream
+        // result so reverting an edit cannot turn an available update into "current".
+        item.updateState = !unchanged ? (info.baseline ? 'modified' : 'unknown')
+          : info.state === 'modified' ? 'unknown' : info.state || 'unknown';
         // A reused native path alone does not establish the replacement skill's origin.
         if (unchanged || info.skillHash === skillHash) { item.source = info.source; knownSources.set(item.id, info.source); }
-      }
-      item.updateState = info?.state || 'unknown';
+      } else item.updateState = 'unknown';
     }
     inventorySources = knownSources;
     const identities = await identityResolver.resolve(inventory, knownSources);
@@ -302,8 +445,9 @@ export async function createHub(env: HubEnvironment) {
       const updateState: PackageRecord['updateState'] = states.includes('modified') ? 'modified' : states.includes('available') ? 'available' : states.every(state => state === 'current') ? 'current' : 'unknown';
       return { id, name: local?.name || (source ? identity?.bundle ? identity.label : source.split('/').slice(-2).join('/') : items.find(item => item.scope === 'plugin')?.displayName || items[0].pluginId || identity?.label || items[0].name), grouping, identityEvidence, sourceCandidates: identity?.candidates, description: local ? `${new Set(items.map(item => canonicalPaths.get(item.id))).size} installed skills grouped in Relay.` : grouping === 'managed' ? 'Skills provided and managed by Codex.' : items.find(item => item.scope === 'plugin')?.description || items[0].description, source, installations: items, skillCount: new Set(items.filter(item => basename(item.path) === 'SKILL.md').map(item => identities.get(item.id)?.memberKey || (item.source ? `source:${item.source.repository.toLowerCase()}#${item.source.subpath}` : canonicalPaths.get(item.id)))).size, collectionIds: metadata.collections.filter(c => c.packageIds.includes(id)).map(c => c.id), updateState };
     }).map(pack => ({ ...pack, organization: organizePackage(pack) })).sort((a, b) => a.name.localeCompare(b.name));
-    lastSnapshot = { skillUpdateCheck: skillUpdateChecks.get(id), publicSourceLookup: metadata.publicSourceLookup, descriptions: descriptions.status(metadata.descriptions!.provider), codexAccountInventory, automaticUpdates: policyView(), agents: result.agents.map(agent => ({ ...agent, update: env.agentUpdater?.status()[agent.id], updateJob: agentUpdateJobs.get(agent.id) })), marketplaces: result.marketplaces, packages, projects: metadata.projects, collections: metadata.collections, selectedProjectId, scannedAt: new Date().toISOString(), warnings: result.warnings };
+    lastSnapshot = { recentChanges: recentChanges(selectedProjectId), recovery: [...recovery], skillUpdateCheck: skillUpdateChecks.get(id), publicSourceLookup: metadata.publicSourceLookup, descriptions: descriptions.status(metadata.descriptions!.provider), codexAccountInventory, automaticUpdates: policyView(), agents: result.agents.map(agent => ({ ...agent, update: env.agentUpdater?.status()[agent.id], updateJob: agentUpdateJobs.get(agent.id) })), marketplaces: result.marketplaces, packages, projects: metadata.projects, collections: metadata.collections, selectedProjectId, scannedAt: new Date().toISOString(), warnings: result.warnings };
     await save();
+    await cachePersonalSnapshot(lastSnapshot);
     if (discover && env.onLibraryChanged) startDiscovery(inventory, knownSources);
     return lastSnapshot;
   }
@@ -340,7 +484,10 @@ export async function createHub(env: HubEnvironment) {
     return false;
   }
   const addPlan = (plan: Omit<PrivatePlan, 'view'> & { view: Omit<ReviewPlan, 'id'> }): ReviewPlan => {
-    const view = { ...plan.view, id: randomUUID() };
+    const targetScope = plan.change
+      ? (plan.change.settingScope === 'project-local' ? projectScope(plan.change.projectPath) : 'Personal settings')
+      : plan.installation ? installationScope(plan.installation, project(selectedProjectId)?.name) : undefined;
+    const view = { targetScope, ...plan.view, id: randomUUID() };
     if (plans.size >= 100) throw new Error('Too many pending plans. Restart Relay to discard unused plans.');
     plans.set(view.id, { contextProject: transientProject, ...plan, projectId: plan.projectId === undefined ? selectedProjectId : plan.projectId, view });
     return view;
@@ -423,17 +570,44 @@ export async function createHub(env: HubEnvironment) {
     if (input.agent === 'claude' && process.env.CLAUDE_CONFIG_DIR && !isAbsolute(process.env.CLAUDE_CONFIG_DIR)) throw new Error('CLAUDE_CONFIG_DIR must be absolute.');
     const root = skillRoot(input.agent, selected?.path);
     await assertSafeRoot(root, selected?.path || (input.agent === 'codex' ? env.home : nativeAgentRoot(env.home, 'claude')));
-    const source = await (env.sourceFetcher || fetchSource)(input.url, join(dataDir, 'staging'));
+    const source = await (env.sourceFetcher || fetchReferenceSource)(input.url.trim(), join(dataDir, 'staging'));
     try {
-      const skills = (await discoverSkills(source.root, source.subpath)).filter(skill => !source.directSkill || skill.subpath === source.subpath);
-      if (!skills.length) throw new Error('No SKILL.md found at this GitHub location.');
+      const { skills, pluginSource, nativeIds, skipped } = await inspectInstallSource(source.root, source.subpath, source.directSkill, input.agent, source.repository);
+      const native = selected ? [] : nativeIds;
+      if (!skills.length && !native.length) {
+        if (pluginSource) throw new Error(nativeIds.length
+          ? 'This plugin has no standalone skills. Choose Personal to review the complete plugin.'
+          : 'No standalone skills found. Install the complete plugin through your agent’s marketplace.');
+        throw new Error('No SKILL.md found at this GitHub location.');
+      }
       const folderName = (skill: typeof skills[number]) => skill.path === source.root ? skill.name : basename(skill.path);
       if (skills.some(skill => !/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(folderName(skill)))) throw new Error('This source uses a skill folder name Relay cannot safely install.');
+      // The usual macOS filesystem is case-insensitive. Never let two items
+      // claim one destination, even when the checkout came from a case-sensitive disk.
+      const key = (skill: typeof skills[number]) => folderName(skill).toLowerCase();
       const targets = new Map<string, number>();
-      skills.forEach(skill => targets.set(folderName(skill), (targets.get(folderName(skill)) || 0) + 1));
-      const candidates = await Promise.all(skills.map(async skill => ({ id: randomUUID(), path: skill.path, subpath: skill.subpath, target: join(root, folderName(skill)), stagedHash: await fingerprint(skill.path) })));
-      const items = await Promise.all(candidates.map(async (candidate, index) => ({ id: candidate.id, name: skills[index].name, description: skills[index].description, destination: candidate.target, conflict: targets.get(folderName(skills[index]))! > 1 || await fingerprint(candidate.target) !== 'absent' })));
-      return addPlan({ root, source, candidates, projectId: selected?.id ?? selectedProjectId, view: { kind: 'install', title: 'Install skills', summary: `${skills.length} skills found. Choose the ones to add. Existing installations stay in place.`, agent: input.agent, scopeLabel: root, warnings: ['Review the source before installing. Skill files may instruct the agent to run bundled commands.'], items, revision: source.revision, canApply: items.some(item => !item.conflict) } });
+      for (const skill of skills) targets.set(key(skill), (targets.get(key(skill)) || 0) + 1);
+      const candidates = [];
+      const items = [];
+      for (const skill of skills) {
+        const id = randomUUID();
+        const target = join(root, folderName(skill));
+        const duplicate = targets.get(key(skill))! > 1;
+        const conflict = await fingerprint(target) !== 'absent';
+        if (!conflict) candidates.push({ id, path: skill.path, subpath: skill.subpath, target, stagedHash: await fingerprint(skill.path) });
+        items.push({ id, name: skill.name, description: skill.description, destination: target, conflict,
+          ...(duplicate ? { duplicate: true } : {}), ...(duplicate || pluginSource ? { plugin: skill.plugin, subpath: skill.subpath } : {}) });
+      }
+      const summary = !items.length ? 'This source offers complete plugins only.'
+        : pluginSource ? 'Only selected skill folders will be copied. Plugin hooks and MCP servers stay off.'
+        : items.some(item => item.conflict) ? 'Existing files stay in place. Only skills with a free destination can be installed.' : 'Choose which skills to install.';
+      return addPlan({ root, source, candidates, projectId: selected?.id ?? selectedProjectId, view: {
+        kind: 'install', title: items.length ? 'Install skills' : 'Review plugins', summary, agent: input.agent,
+        targetScope: selected ? projectScope(selected.path) : 'Personal', scopeLabel: root,
+        ...(pluginSource || skipped.length ? { pluginSource: { repository: source.repository, nativeIds: native, skipped } } : {}),
+        warnings: items.length ? ['Review the source before installing. Skill files may instruct the agent to run bundled commands.'] : [],
+        items, revision: source.revision, canApply: items.some(item => !item.conflict),
+      } });
     } catch (error) { await source.cleanup(); throw error; }
   }
   async function verifyExternalSource(item: Installation, target: string): Promise<SkillSource> {
@@ -444,15 +618,15 @@ export async function createHub(env: HubEnvironment) {
     if (source.treeHash) {
       if (nativeTree !== source.treeHash) throw new Error('The installed files differ from the verified payload. Local changes were preserved.');
     } else if (source.revision) {
-      const pinned = await (env.sourceFetcher || fetchSource)({ ...source, trackingRef: source.revision }, join(dataDir, 'staging'));
+      const pinned = await (env.sourceFetcher || fetchReferenceSource)({ ...source, trackingRef: source.revision }, join(dataDir, 'staging'));
       try {
-        const match = (await discoverSkills(pinned.root, pinned.subpath, true)).find(skill => skill.subpath === source.subpath);
+        const match = (await inspectInstallSource(pinned.root, pinned.subpath)).skills.find(skill => skill.subpath === source.subpath);
         if (!match || nativeTree !== await gitTreeHash(match.path)) throw new Error('The installed files differ from the Git origin revision. Local changes were preserved.');
       } finally { await pinned.cleanup(); }
     } else if (!inventorySources.has(item.id)) throw new Error('The verified source is no longer available.');
     return source;
   }
-  async function previewAction(input: ActionRequest, discover = true, scannedItem?: Installation): Promise<ReviewPlan> {
+  async function previewAction(input: ActionRequest, discover = true, scannedItem?: Installation, includeDiff = true, readOnly?: (source: SkillSource) => Promise<SourceResult>): Promise<ReviewPlan> {
     if (!scannedItem) await scan(input.projectId || selectedProjectId, discover);
     const item = scannedItem || inventory.find(item => item.id === input.installationId);
     if (!item) throw new Error('Installation not found. Refresh the library.');
@@ -490,40 +664,67 @@ export async function createHub(env: HubEnvironment) {
     if (await sharedTarget(item)) throw new Error('Another installed skill points to this same directory. Relay blocks replacement/removal to protect that shared installation.');
     const expected = await fingerprint(target);
     if (expected === 'absent') throw new Error('Skill directory no longer exists.');
-    if (input.action === 'remove') return addPlan({ installation: item, expected, root, view: { kind: 'remove', title: `Remove ${item.name}`, summary: `Remove this installation from ${item.agent === 'codex' ? 'Codex' : 'Claude Code'}. A backup allows undo.`, agent: item.agent, scopeLabel: target, warnings: [], canApply: true } });
+    if (input.action === 'remove') return addPlan({ installation: item, expected, root, view: { kind: 'remove', title: `Remove ${item.name}`, summary: 'Only this copy will be removed. You can undo this change in Updates.', agent: item.agent, scopeLabel: target, warnings: [], canApply: true } });
     const targetInfo = await lstat(target);
     if (targetInfo.isSymbolicLink()) throw new Error('This installation is a symlink. Update its original installation instead.');
+    if (input.sourceUrl && input.action !== 'adopt') throw new Error('Use the source link when reviewing adoption.');
     if (input.action === 'adopt') {
       if (metadata.records[item.path]) throw new Error('This installation already has a recorded source.');
-      const verified = await verifyExternalSource(item, target);
-      const source = await (env.sourceFetcher || fetchSource)(verified, join(dataDir, 'staging'));
+      let verified: SkillSource;
+      if (input.sourceUrl) {
+        if (await lstat(join(target, '.git')).catch(() => undefined)) throw new Error('Use Git to manage this checkout.');
+        const treeHash = await gitTreeHash(target, true);
+        const pinned = await (env.sourceFetcher || fetchReferenceSource)(input.sourceUrl, stagingPath);
+        try {
+          const matches = [];
+          for (const skill of (await inspectInstallSource(pinned.root, pinned.subpath, pinned.directSkill)).skills) {
+            if (await gitTreeHash(skill.path, true) === treeHash) matches.push(skill);
+          }
+          if (matches.length !== 1) throw new Error('This link does not uniquely match the installed files. Link to the exact skill folder and installed revision.');
+          verified = {
+            repository: pinned.repository, subpath: matches[0].subpath, treeHash,
+            trackingRef: pinned.trackingRef && !/^[a-f0-9]{40}$/i.test(pinned.trackingRef) ? pinned.trackingRef : undefined,
+          };
+        } finally { await pinned.cleanup(); }
+      } else verified = await verifyExternalSource(item, target);
+      const source = await (env.sourceFetcher || fetchReferenceSource)(verified, stagingPath);
       try {
-        const next = (await discoverSkills(source.root, source.subpath, true)).find(skill => skill.subpath === verified.subpath);
+        const next = (await inspectInstallSource(source.root, source.subpath)).skills.find(skill => skill.subpath === verified.subpath);
         if (!next) throw new Error('The source no longer contains this skill.');
         const changes = await snapshotDiff(target, next.path);
-        const adoption: RecordInfo = { source: { repository: source.repository, subpath: next.subpath, revision: source.revision, trackingRef: source.trackingRef }, baseline: expected, skillHash: createHash('sha256').update(await readFile(item.path)).digest('hex'), state: changes.length ? 'available' : 'current' };
-        return addPlan({ installation: item, expected, root, source, adoption, view: { kind: 'adopt', title: `Manage ${item.name}`, summary: 'Record this verified source for updates. Installed files stay in place.', agent: item.agent, scopeLabel: target, warnings: changes.length ? ['The current upstream differs from your verified installation. These changes are shown for review; adopting does not apply them.'] : [], changes, revision: source.revision, canApply: true } });
+        const changed = await gitTreeHash(next.path) !== await gitTreeHash(target);
+        const adoption: RecordInfo = { source: { repository: source.repository, subpath: next.subpath, revision: source.revision, trackingRef: source.trackingRef }, baseline: expected, skillHash: createHash('sha256').update(await readFile(item.path)).digest('hex'), state: changed ? 'available' : 'current' };
+        return addPlan({ installation: item, expected, root, source, adoption, explicitSource: Boolean(input.sourceUrl), view: { kind: 'adopt', title: `Manage ${item.name}`, summary: 'Record this verified source for updates. Installed files stay in place.', agent: item.agent, scopeLabel: target, warnings: [`Verified source: ${verified.repository}`, ...(changed ? ['An upstream update is available after recording the source.'] : [])], changes, revision: source.revision, canApply: true } });
       } catch (error) { await source.cleanup(); throw error; }
     }
     const info = metadata.records[item.path];
     const verified = info?.source || await verifyExternalSource(item, target);
-    const source = await (env.sourceFetcher || fetchSource)(verified, join(dataDir, 'staging'));
+    const source = readOnly ? await readOnly(verified) : await (env.sourceFetcher || fetchReferenceSource)(verified, stagingPath);
     try {
-      const skills = await discoverSkills(source.root, source.subpath, true);
+      const { skills } = await inspectInstallSource(source.root, source.subpath);
       const next = skills.find(skill => skill.subpath === verified.subpath);
       if (!next) throw new Error('The source no longer contains this skill.');
       // Keep the installed directory's access boundary when replacing its contents.
-      await chmod(next.path, targetInfo.mode & 0o777);
-      const nextHash = await fingerprint(next.path);
+      if (!readOnly) await chmod(next.path, targetInfo.mode & 0o777);
+      const nextHash = readOnly ? '' : await fingerprint(next.path);
       const samePayload = await gitTreeHash(target) === await gitTreeHash(next.path);
       const localModified = Boolean(info && (info.baseline ? expected !== info.baseline : !samePayload));
       if (info) {
-        if (samePayload && !localModified) { info.baseline = expected; info.state = 'current'; }
-        else info.state = localModified ? 'modified' : 'available';
+        if (samePayload && !localModified) { info.baseline = expected; info.state = 'current'; info.source.revision = source.revision; }
+        else if (!localModified) info.state = 'available';
         await save();
       }
-      return addPlan({ installation: item, expected, root, source, candidates: [{ id: 'update', path: next.path, target, subpath: next.subpath, stagedHash: nextHash }], view: { kind: 'update', title: `Update ${item.name}`, summary: localModified ? 'Local files differ from the recorded installation, or no reliable baseline is available. Replacement is blocked.' : samePayload ? 'This skill matches the current source.' : 'Review changes to the skill and its bundled files.', agent: item.agent, scopeLabel: target, warnings: localModified ? ['Keep your local edits. Resolve them before applying an update.'] : info ? [] : [`Verified source: ${verified.repository}. Applying this update records the source for future checks.`], changes: await snapshotDiff(target, next.path), revision: source.revision, localModified, canApply: !localModified && !samePayload } });
+      return addPlan({ installation: item, expected, root, source, candidates: [{ id: 'update', path: next.path, target, subpath: next.subpath, stagedHash: nextHash }], view: { kind: 'update', title: `Update ${item.name}`, summary: localModified ? 'Local files differ from the recorded installation, or no reliable baseline is available. Replacement is blocked.' : samePayload ? 'This skill matches the current source.' : 'Review changes to the skill and its bundled files.', agent: item.agent, scopeLabel: target, warnings: localModified ? ['Keep your local edits. Resolve them before applying an update.'] : info ? [] : [`Verified source: ${verified.repository}. Applying this update records the source for future checks.`], changes: includeDiff ? await snapshotDiff(target, next.path) : undefined, revision: source.revision, localModified, canApply: !localModified && !samePayload } });
     } catch (error) { await source.cleanup(); throw error; }
+  }
+  async function refreshAfterChange(discover: boolean): Promise<Snapshot> {
+    try { return await scan(selectedProjectId, discover); }
+    catch {
+      const previous = lastSnapshot?.selectedProjectId === selectedProjectId ? lastSnapshot : await initialSnapshot();
+      const warning = 'Library refresh failed. Refresh to see the saved changes.';
+      return { ...previous, cached: true, selectedProjectId, automaticUpdates: policyView(), recentChanges: recentChanges(selectedProjectId),
+        warnings: [...new Set([...previous.warnings, warning])] };
+    }
   }
   async function applyPlan(id: string, itemIds?: string[], discover = true, background = false): Promise<OperationResult> {
     if (disposed) throw new Error('Relay is closing.');
@@ -590,11 +791,13 @@ export async function createHub(env: HubEnvironment) {
     if (inventory.some(item => item.staleAt && (item.id === plan.installation?.id || item.pluginId === plan.nativePlugin?.pluginId))) throw new Error('Codex account inventory is stale. Refresh it before applying this plan.');
     const externalReview = plan.adoption || (plan.view.kind === 'update' && plan.installation?.adoptableSource && !plan.installation.source);
     const externalItem = externalReview && inventory.find(item => item.id === plan.installation!.id && item.path === plan.installation!.path);
-    if (externalReview && (!externalItem || !externalItem.adoptableSource || metadata.records[externalItem.path] || !isDeepStrictEqual(externalItem.adoptableSource, plan.installation!.adoptableSource))) {
+    if (externalReview && (!externalItem || metadata.records[externalItem.path] ||
+      (!plan.explicitSource && (!externalItem.adoptableSource || !isDeepStrictEqual(externalItem.adoptableSource, plan.installation!.adoptableSource))))) {
       throw new Error('The verified source changed after review. Create a new plan.');
     }
     if (plan.adoption && externalItem) {
       const item = externalItem;
+      if (allowedRoot(item) !== plan.root || await sharedTarget(item)) throw new Error('The installation changed after review. Create a new plan.');
       await assertSafeRoot(dirname(item.path), plan.root!);
       if (await fingerprint(dirname(item.path)) !== plan.expected) throw new Error('Files changed after review. Create a new plan.');
       const operation: Operation = { id: randomUUID(), kind: 'adopt', steps: [], complete: false, adoption: { path: item.path, after: plan.adoption } };
@@ -603,26 +806,36 @@ export async function createHub(env: HubEnvironment) {
       metadata.records[item.path] = plan.adoption;
       try { await save(); } catch (error) { delete metadata.records[item.path]; throw error; }
       operation.complete = true; await atomicJson(journal, operation);
+      rememberChange(operation);
       plans.delete(id); await plan.source?.cleanup().catch(() => undefined);
-      return { snapshot: await scan(), message: 'Source recorded. Updates are available through Relay.', undoId: operation.id };
+      return { snapshot: await refreshAfterChange(discover), message: 'Source recorded. Updates are available through Relay.', undoId: operation.id };
     }
+    if (plan.view.pluginSource && !itemIds?.length) throw new Error('Select the exact skills to install from this plugin source.');
     const selectedCandidates = plan.view.kind === 'install' ? (plan.candidates || []).filter(candidate => (itemIds || plan.view.items!.filter(item => !item.conflict).map(item => item.id)).includes(candidate.id)) : plan.candidates || [];
+    if (new Set(selectedCandidates.map(item => item.target.toLowerCase())).size !== selectedCandidates.length) {
+      throw new Error('Select only one skill per destination.');
+    }
     if (plan.view.kind === 'install' && (!selectedCandidates.length || itemIds?.some(id => !plan.view.items!.some(item => item.id === id && !item.conflict)))) throw new Error('Select at least one nonconflicting skill from this plan.');
-    const operation: Operation = { id: randomUUID(), kind: plan.view.kind, steps: [], complete: false };
+    const operation: Operation = {
+      id: randomUUID(), kind: plan.view.kind, steps: [], complete: false,
+      standalone: !plan.nativePlugin && ['install', 'update', 'remove'].includes(plan.view.kind),
+    };
     const operationDir = join(dataDir, 'operations', operation.id);
     await mkdir(operationDir, { recursive: true, mode: 0o700 });
     const journal = () => atomicJson(join(operationDir, 'operation.json'), operation);
-    const addStep = async (target: string, root: string, expected: string) => {
+    const addStep = async (target: string, root: string, expected: string, plannedAfter?: string) => {
       await assertSafeRoot(dirname(target), root);
       if (await fingerprint(target) !== expected) throw new Error('Files changed after review. Create a new plan.');
-      const step: Step = { target, root, backup: join(operationDir, String(operation.steps.length)), before: expected, after: 'pending', previousRecord: metadata.records[join(target, 'SKILL.md')] };
+      const step: Step = { target, root, backup: join(operationDir, String(operation.steps.length)), before: expected, after: 'pending', plannedAfter, previousRecord: metadata.records[join(target, 'SKILL.md')] };
       operation.steps.push(step);
+      if (plannedAfter && plannedAfter !== 'absent') step.temporary = join(root, '.relay-' + randomUUID());
       await journal();
       return step;
     };
     try {
       for (const candidate of selectedCandidates) {
         await assertSafeRoot(dirname(candidate.target), plan.root!);
+        await assertSafeRoot(candidate.path, plan.source!.root);
         if (await fingerprint(candidate.path) !== candidate.stagedHash) throw new Error('The downloaded source changed after review. Create a new plan.');
         if (await fingerprint(candidate.target) !== (plan.view.kind === 'install' ? 'absent' : plan.expected!)) throw new Error('Files changed after review. Create a new plan.');
       }
@@ -636,24 +849,34 @@ export async function createHub(env: HubEnvironment) {
         }
         try {
           await nativePlugins.apply(plan.nativePlugin);
-          const configStep = operation.steps.find(step => step.target.endsWith('/config.toml'))!;
-          const before = configStep.before === 'absent' ? '' : await readFile(configStep.backup, 'utf8');
-          const after = await readFile(configStep.target, 'utf8');
-          const unrelated = (contents: string) => {
-            const value = parseToml(contents) as Record<string, unknown>;
-            for (const [table, key] of [['plugins', plan.nativePlugin!.pluginId], ...(plan.nativePlugin!.registration ? [['marketplaces', plan.nativePlugin!.pluginId.split('@')[1]]] : [])]) {
-              const entries = value[table];
-              if (entries && typeof entries === 'object' && !Array.isArray(entries)) {
-                delete (entries as Record<string, unknown>)[key];
-                if (!Object.keys(entries).length) delete value[table];
+          if (plan.nativePlugin.view.agent === 'codex') {
+            const configStep = operation.steps.find(step => step.target.endsWith('/config.toml'))!;
+            const before = configStep.before === 'absent' ? '' : await readFile(configStep.backup, 'utf8');
+            const after = await readFile(configStep.target, 'utf8');
+            const unrelated = (contents: string) => {
+              const value = parseToml(contents) as Record<string, unknown>;
+              for (const [table, key] of [['plugins', plan.nativePlugin!.pluginId], ...(plan.nativePlugin!.registration ? [['marketplaces', plan.nativePlugin!.pluginId.split('@')[1]]] : [])]) {
+                const entries = value[table];
+                if (entries && typeof entries === 'object' && !Array.isArray(entries)) {
+                  delete (entries as Record<string, unknown>)[key];
+                  if (!Object.keys(entries).length) delete value[table];
+                }
               }
-            }
-            return value;
-          };
-          // Conservatively include hash text inside strings so comment edits cannot be lost by undo.
-          if (!isDeepStrictEqual(unrelated(before), unrelated(after)) || !isDeepStrictEqual(before.match(/#.*$/gm) || [], after.match(/#.*$/gm) || [])) throw new Error('Unrelated Codex configuration changed during the native plugin operation.');
+              return value;
+            };
+            // Conservatively include hash text inside strings so comment edits cannot be lost by undo.
+            if (!isDeepStrictEqual(unrelated(before), unrelated(after)) || !isDeepStrictEqual(before.match(/#.*$/gm) || [], after.match(/#.*$/gm) || [])) throw new Error('Unrelated Codex configuration changed during the native plugin operation.');
+          }
         }
-        finally { for (const step of operation.steps) step.after = await fingerprint(step.target); await journal(); }
+        finally {
+          const writes = plan.nativePlugin.writes;
+          for (const step of operation.steps) {
+            step.after = await fingerprint(step.target);
+            if (writes && step.after !== (writes.get(step.target) ?? step.before)) step.preserve = true;
+          }
+          await journal();
+          if (operation.steps.some(step => step.preserve)) throw new Error('Native plugin files changed during installation.');
+        }
       } else if (plan.change && plan.settingsPath) {
         await assertSafeRoot(plan.settingsPath, plan.root!);
         const step = await addStep(plan.settingsPath, plan.root!, plan.expected!);
@@ -672,7 +895,7 @@ export async function createHub(env: HubEnvironment) {
         if (step.preserve) throw new Error('Unrelated configuration changed during the setting operation.');
       } else if (plan.view.kind === 'remove') {
         if (await sharedTarget(plan.installation!)) throw new Error('A shared installation appeared after review. Refresh the library.');
-        const step = await addStep(dirname(plan.installation!.path), plan.root!, plan.expected!);
+        const step = await addStep(dirname(plan.installation!.path), plan.root!, plan.expected!, 'absent');
         await rename(step.target, step.backup);
         if (await fingerprint(step.backup) !== step.before) { await rename(step.backup, step.target); throw new Error('Files changed during removal. No change was kept.'); }
         step.after = 'absent';
@@ -681,17 +904,26 @@ export async function createHub(env: HubEnvironment) {
       } else {
         if (plan.installation && await sharedTarget(plan.installation)) throw new Error('A shared installation appeared after review. Refresh the library.');
         for (const candidate of selectedCandidates) {
-          const step = await addStep(candidate.target, plan.root!, plan.view.kind === 'install' ? 'absent' : plan.expected!);
+          const step = await addStep(candidate.target, plan.root!, plan.view.kind === 'install' ? 'absent' : plan.expected!, candidate.stagedHash);
           await mkdir(dirname(step.target), { recursive: true });
-          const temporary = join(dirname(step.target), `.relay-${randomUUID()}`);
-          await cp(candidate.path, temporary, { recursive: true, dereference: false, preserveTimestamps: true, errorOnExist: true, force: false });
-          if (await fingerprint(temporary) !== candidate.stagedHash) { await rm(temporary, { recursive: true }); throw new Error('Downloaded source changed during preparation. Create a new plan.'); }
-          if (step.before !== 'absent') {
-            await rename(step.target, step.backup);
-            if (await fingerprint(step.backup) !== step.before) { await rename(step.backup, step.target); await rm(temporary, { recursive: true }); throw new Error('Files changed during replacement. No change was kept.'); }
+          const temporary = step.temporary!;
+          // Own this directory before attempting a copy. Partial copies and
+          // failed renames must not leave a second skill in the live root.
+          await mkdir(temporary, { mode: 0o700 });
+          try {
+            await cp(candidate.path, temporary, { recursive: true, dereference: false, preserveTimestamps: true, force: false });
+            await chmod(temporary, (await lstat(candidate.path)).mode & 0o777);
+            if (await fingerprint(temporary) !== candidate.stagedHash) throw new Error('Downloaded source changed during preparation. Create a new plan.');
+            if (step.before !== 'absent') {
+              await rename(step.target, step.backup);
+              if (await fingerprint(step.backup) !== step.before) { await rename(step.backup, step.target); throw new Error('Files changed during replacement. No change was kept.'); }
+            }
+            if (await fingerprint(step.target) !== 'absent') throw new Error('Destination appeared after review. Installation stopped.');
+            await rename(temporary, step.target);
+          } catch (error) {
+            await rm(temporary, { recursive: true, force: true });
+            throw error;
           }
-          if (await fingerprint(step.target) !== 'absent') { await rm(temporary, { recursive: true }); throw new Error('Destination appeared after review. Installation stopped.'); }
-          await rename(temporary, step.target);
           step.after = candidate.stagedHash;
           if (await fingerprint(step.target) !== step.after) throw new Error('Installed files changed during the operation. The original backup has been preserved.');
           metadata.records[join(step.target, 'SKILL.md')] = { source: { repository: plan.source!.repository, subpath: candidate.subpath, revision: plan.source!.revision, trackingRef: plan.source!.trackingRef }, baseline: step.after, skillHash: createHash('sha256').update(await readFile(join(step.target, 'SKILL.md'))).digest('hex'), state: 'current' };
@@ -701,10 +933,11 @@ export async function createHub(env: HubEnvironment) {
       await save();
       operation.complete = true;
       await journal();
+      rememberChange(operation);
       plans.delete(id);
     } catch (error) {
       for (const step of [...operation.steps].reverse()) {
-        if (step.preserve) continue;
+        if (step.preserve || (plan.nativePlugin && step.after === step.before)) continue;
         // A native CLI can merge concurrent config edits; a whole-file rollback cannot identify ours.
         if (plan.nativePlugin && step.target.endsWith('/config.toml') && await fingerprint(step.target) !== step.before) continue;
         const backupHash = await fingerprint(step.backup);
@@ -724,7 +957,7 @@ export async function createHub(env: HubEnvironment) {
     const message = plan.nativePlugin ? `Native plugin ${plan.nativePlugin.action === 'install' ? 'installed' : 'removed'}.` : plan.view.kind === 'remove' ? 'Installation removed.' : plan.view.kind === 'mode' || plan.view.kind === 'plugin' ? 'Setting applied.' : `${selectedCandidates.length} skill${selectedCandidates.length === 1 ? '' : 's'} ${plan.view.kind === 'update' ? 'updated' : 'installed'}.`;
     await plan.source?.cleanup().catch(() => undefined);
     await plan.nativePlugin?.cleanup().catch(() => undefined);
-    const snapshot = await scan(selectedProjectId, discover).catch((error: unknown) => ({ ...lastSnapshot!, warnings: [...lastSnapshot!.warnings, `Change succeeded, but refresh failed: ${error instanceof Error ? error.message : String(error)}`] }));
+    const snapshot = await refreshAfterChange(discover);
     return { snapshot, message, undoId: operation.id };
   }
   async function undo(id: string): Promise<OperationResult> {
@@ -735,11 +968,21 @@ export async function createHub(env: HubEnvironment) {
     if (!operation?.complete || operation.undone || operation.id !== id) throw new Error('This operation cannot be undone.');
     if (operation.adoption) {
       const { path: skillPath, before, after } = operation.adoption;
-      if (!isDeepStrictEqual(metadata.records[skillPath], after)) throw new Error('Source metadata changed since adoption. Undo is blocked.');
+      // A check may update availability and the commit of an identical payload.
+      // Neither changes the adopted source, its tracking branch or baseline.
+      const current = metadata.records[skillPath];
+      // Compare only durable identity. Optional keys absent from the journal
+      // (notably a default branch) can still exist as undefined in memory.
+      const identity = (record: RecordInfo) => ({
+        ...record, state: undefined,
+        source: { ...record.source, revision: undefined, trackingRef: record.source.trackingRef, treeHash: record.source.treeHash },
+      });
+      if (!current || !isDeepStrictEqual(identity(current), identity(after))) throw new Error('Source metadata changed since adoption. Undo is blocked.');
       if (before) metadata.records[skillPath] = before; else delete metadata.records[skillPath];
-      try { await save(); } catch (error) { metadata.records[skillPath] = after; throw error; }
+      try { await save(); } catch (error) { metadata.records[skillPath] = current; throw error; }
       operation.undone = true; await atomicJson(path, operation);
-      return { snapshot: await scan(), message: 'Source adoption undone. Installed files were preserved.' };
+      history.delete(id);
+      return { snapshot: await refreshAfterChange(false), message: 'Source adoption undone. Installed files were preserved.' };
     }
     if (operation.steps.some(step => step.preserve)) throw new Error('Undo is blocked because this configuration contains changes Relay does not own. The current file and backup were preserved.');
     if (operation.accountPlugin) {
@@ -763,6 +1006,10 @@ export async function createHub(env: HubEnvironment) {
       if (await fingerprint(step.target) !== step.after) throw new Error('Files changed since this operation. Undo is blocked to protect those changes.');
       if (step.before !== 'absent' && await fingerprint(step.backup) !== step.before) throw new Error('The backup changed. Undo is blocked.');
     }
+    if (operation.standalone) {
+      operation.undoPending = true;
+      await atomicJson(path, operation);
+    }
     for (const step of [...operation.steps].reverse().filter(step => !step.restored)) {
       await assertSafeRoot(dirname(step.target), step.root);
       if (await fingerprint(step.target) !== step.after) throw new Error('Files changed during undo. Remaining changes were kept.');
@@ -783,9 +1030,11 @@ export async function createHub(env: HubEnvironment) {
     }
     for (const result of policy.lastRun?.results || []) if (result.undoId === id) delete result.undoId;
     operation.undone = true;
+    delete operation.undoPending;
     await atomicJson(path, operation);
     await save();
-    return { snapshot: await scan(), message: 'Previous state restored.' };
+    history.delete(id);
+    return { snapshot: await refreshAfterChange(false), message: 'Previous state restored.' };
   }
   async function addProject(path: string, discover = true) {
     const canonical = await realpath(path);
@@ -808,17 +1057,30 @@ export async function createHub(env: HubEnvironment) {
     if (collectionId) metadata.collections.find(c => c.id === collectionId)!.packageIds.push(id);
     return scan();
   }
-  async function checkUpdates() {
-    await scan();
+  async function checkUpdates(rescan = true) {
+    if (rescan) await scan();
     const standalone = inventory.filter(item => !item.readOnlyReason && !item.staleAt && !item.pluginId && ['user', 'project'].includes(item.scope));
     const pending = standalone.filter(item => sourceFor(item) || item.adoptableSource);
     const result = { checked: 0, unverified: standalone.length - pending.length, failures: [] as string[] };
+    const revisions = new Map<string, Promise<string>>();
+    const sources = checkSources(stagingPath, pending.map(item => sourceFor(item)?.source || item.adoptableSource!), env.sourceFetcher);
     await Promise.all(Array.from({ length: Math.min(3, pending.length) }, async () => {
       while (pending.length) {
         const item = pending.shift()!;
         try {
-          const plan = await previewAction({ installationId: item.id, action: 'update' }, false, item);
-          if (!sourceFor(item) && item.adoptableSource) externalUpdateChecks.set(item.path, { source: item.adoptableSource, fingerprint: plans.get(plan.id)!.expected!, state: plan.canApply ? 'available' : 'current' });
+          const record = sourceFor(item);
+          const source = record?.source || item.adoptableSource!;
+          if (!env.sourceFetcher) {
+            const key = JSON.stringify([source.repository.toLowerCase(), source.trackingRef]);
+            let revision = revisions.get(key);
+            if (!revision) { revision = resolveSourceRevision(source); revisions.set(key, revision); }
+            if (await revision === record?.source.revision && item.updateState === 'current' && record.baseline) {
+              result.checked++;
+              continue;
+            }
+          }
+          const plan = await previewAction({ installationId: item.id, action: 'update' }, false, item, false, sources.read);
+          if (!record && item.adoptableSource) externalUpdateChecks.set(item.path, { source: item.adoptableSource, fingerprint: plans.get(plan.id)!.expected!, state: plan.canApply ? 'available' : 'current' });
           await discardPlan(plan.id);
           result.checked++;
         } catch (error) {
@@ -826,11 +1088,9 @@ export async function createHub(env: HubEnvironment) {
           result.failures.push(`${item.name}: ${error instanceof Error ? error.message : String(error)}`);
         }
       }
-    }));
+    })).finally(sources.dispose);
     skillUpdateChecks.set(selectedProjectId, result);
-    const snapshot = await scan();
-    snapshot.warnings.push(...result.failures);
-    return snapshot;
+    return scan(undefined, false);
   }
   async function configureUpdates(input: ConfigureUpdatesRequest): Promise<Snapshot> {
     const { mode, installationId, projectId } = z.object({ mode: z.enum(['off', 'check', 'auto', 'inherit']), installationId: z.string().min(1).max(128).optional(), projectId: z.string().min(1).max(128).optional() }).strict().parse(input);
@@ -872,39 +1132,42 @@ export async function createHub(env: HubEnvironment) {
           results.push({ installationId: `context:${contextId || 'personal'}`, name: contextId ? project(contextId)!.name : 'Personal', status: 'error', message: error instanceof Error ? error.message : String(error) });
           continue;
         }
-        for (const item of [...inventory]) {
-          const mode = policy.overrides[item.id] || policy.mode;
-          if (disposed || seen.has(item.id) || mode === 'off') continue;
-          seen.add(item.id);
-          if (!force && metadata.updateCheckedAt![item.id] && now() - Date.parse(metadata.updateCheckedAt![item.id]) < day) continue;
-          metadata.updateCheckedAt![item.id] = at;
-          await save();
-          const result: AutomaticUpdateResult = { installationId: item.id, name: item.name, status: 'blocked' };
-          let plan: ReviewPlan | undefined;
-          try {
-            // Identity/display matches never establish replacement authority or a baseline.
-            const root = allowedRoot(item);
-            await assertSafeRoot(root, root);
-            if (await sharedTarget(item)) throw new Error('A shared installation cannot be replaced.');
-            if ((await lstat(dirname(item.path))).isSymbolicLink()) throw new Error('This installation is a symlink. Update its original installation instead.');
-            const info = sourceFor(item);
-            if (!info?.source || !info.baseline) throw new Error('No tracked source and reliable installation baseline. Record a verified source before enabling automatic updates.');
-            if (await fingerprint(dirname(item.path)) !== info.baseline) { info.state = 'modified'; throw new Error('Local files differ from the installation baseline. Replacement is blocked.'); }
-            result.status = 'error';
-            // Internal calls keep the shared queue free of nested serial wrappers.
-            selectedProjectId = contextId;
-            plan = await previewAction({ installationId: item.id, action: 'update', projectId: contextId || undefined }, false);
-            if (plan.localModified) { result.status = 'blocked'; result.message = plan.summary; }
-            else if (!plan.canApply) { result.status = 'current'; result.message = plan.summary; }
-            else if (mode === 'check') { result.status = 'available'; result.message = 'Update available; check mode leaves files unchanged.'; }
-            else if (!disposed) {
-              const applied = await applyPlan(plan.id, undefined, false);
-              result.status = 'updated'; result.message = applied.message; result.undoId = applied.undoId;
-            }
-          } catch (error) { result.message = error instanceof Error ? error.message : String(error); }
-          finally { if (plan && plans.has(plan.id)) { await plans.get(plan.id)?.source?.cleanup().catch(() => undefined); plans.delete(plan.id); } }
-          results.push(result);
-        }
+        const sources = checkSources(stagingPath, inventory.flatMap(item => sourceFor(item)?.source || []), env.sourceFetcher);
+        try {
+          for (const item of [...inventory]) {
+            const mode = policy.overrides[item.id] || policy.mode;
+            if (disposed || seen.has(item.id) || mode === 'off') continue;
+            seen.add(item.id);
+            if (!force && metadata.updateCheckedAt![item.id] && now() - Date.parse(metadata.updateCheckedAt![item.id]) < day) continue;
+            metadata.updateCheckedAt![item.id] = at;
+            await save();
+            const result: AutomaticUpdateResult = { installationId: item.id, name: item.name, status: 'blocked' };
+            let plan: ReviewPlan | undefined;
+            try {
+              // Identity/display matches never establish replacement authority or a baseline.
+              const root = allowedRoot(item);
+              await assertSafeRoot(root, root);
+              if (await sharedTarget(item)) throw new Error('A shared installation cannot be replaced.');
+              if ((await lstat(dirname(item.path))).isSymbolicLink()) throw new Error('This installation is a symlink. Update its original installation instead.');
+              const info = sourceFor(item);
+              if (!info?.source || !info.baseline) throw new Error('No tracked source and reliable installation baseline. Record a verified source before enabling automatic updates.');
+              if (await fingerprint(dirname(item.path)) !== info.baseline) throw new Error('Local files differ from the installation baseline. Replacement is blocked.');
+              result.status = 'error';
+              // Internal calls keep the shared queue free of nested serial wrappers.
+              selectedProjectId = contextId;
+              plan = await previewAction({ installationId: item.id, action: 'update', projectId: contextId || undefined }, false, item, false, mode === 'check' ? sources.read : undefined);
+              if (plan.localModified) { result.status = 'blocked'; result.message = plan.summary; }
+              else if (!plan.canApply) { result.status = 'current'; result.message = plan.summary; }
+              else if (mode === 'check') { result.status = 'available'; result.message = 'Update available; check mode leaves files unchanged.'; }
+              else if (!disposed) {
+                const applied = await applyPlan(plan.id, undefined, false);
+                result.status = 'updated'; result.message = applied.message; result.undoId = applied.undoId;
+              }
+            } catch (error) { result.message = error instanceof Error ? error.message : String(error); }
+            finally { if (plan && plans.has(plan.id)) { await plans.get(plan.id)?.source?.cleanup().catch(() => undefined); plans.delete(plan.id); } }
+            results.push(result);
+          }
+        } finally { await sources.dispose(); }
       }
       if (results.length) policy.lastRun = { at, results };
       await save();
@@ -921,12 +1184,13 @@ export async function createHub(env: HubEnvironment) {
     if (disposed || scheduled || (policy.mode === 'off' && Object.values(policy.overrides).every(mode => mode === 'off'))) return;
     scheduled = serial(() => runAutomaticUpdates()).catch(() => lastSnapshot!).finally(() => { scheduled = undefined; });
   };
+  await recoverInterruptedOperations();
   const updateTimer = setInterval(tick, env.updatePollMs ?? 60_000);
   updateTimer.unref();
-  tick();
   // All transports share one mutation queue, while agent calls keep their own project view.
   async function agentCall(request: unknown): Promise<unknown> {
     const { tool, input } = parseToolRequest(request);
+    if (tool === 'status_ping') return { ready: !disposed };
     const args = input as Record<string, any>;
     const previous = { selectedProjectId, inventory, inventorySources, lastSnapshot, transientProject };
     try {
@@ -937,8 +1201,8 @@ export async function createHub(env: HubEnvironment) {
         if (!(await lstat(canonical)).isDirectory()) throw new Error('Choose a project directory.');
         const root = await projectRoot(canonical);
         transientProject = metadata.projects.find(item => item.path === root) || { id: packageId(`context:${root}`), name: basename(root), path: root };
-        await scan(transientProject.id, !tool.startsWith('updates_'));
-      } else await scan(null, !tool.startsWith('updates_'));
+        await scan(transientProject.id, !tool.startsWith('updates_') && tool !== 'sources_check');
+      } else await scan(null, !tool.startsWith('updates_') && tool !== 'sources_check');
       switch (tool) {
         case 'sources_configure': return await configureSourceLookup(args.enabled);
         case 'descriptions_configure': return await configureDescriptions(args as ConfigureDescriptionsRequest);
@@ -950,8 +1214,10 @@ export async function createHub(env: HubEnvironment) {
           }
           while (discovery) await discovery;
           const candidates = new Map<string, SkillSource>(((args.sources || []) as Array<{ repository: string; revision?: string }>).map((source, index) => [`candidate:${index}`, { ...source, subpath: '' }]));
-          await identityResolver.enrich(inventory, candidates, env.onLibraryChanged);
-          return await scan();
+          // Index only the supplied repositories. Passing the inventory here also
+          // authorizes searches by local name, Git origin, history and upstream.
+          await identityResolver.enrich([], candidates, env.onLibraryChanged);
+          return await scan(selectedProjectId, false);
         }
         case 'project_add': return await addProject(args.path);
         case 'collection_create': return await createCollection(args.name);
@@ -981,7 +1247,7 @@ export async function createHub(env: HubEnvironment) {
           for (const collection of metadata.collections) if (collection.packageIds.includes(args.packageId)) collection.packageIds = [...new Set([...collection.packageIds.filter(id => id !== args.packageId), ...memberPackages])];
           return await scan();
         }
-        case 'plugin_install_preview': return await previewNativePlugin({ pluginId: args.pluginId, marketplaceSource: args.marketplaceSource });
+        case 'plugin_install_preview': return await previewNativePlugin({ agent: args.agent, pluginId: args.pluginId, marketplaceSource: args.marketplaceSource });
         case 'account_plugin_install_preview': return await previewAccountPlugin({ pluginId: args.pluginId });
         case 'skill_install_preview': return await previewInstall({ ...args, projectId: selectedProjectId || undefined } as Parameters<typeof previewInstall>[0]);
         case 'skill_action_preview': return await previewAction({ ...args, projectId: selectedProjectId || undefined } as ActionRequest);
@@ -992,7 +1258,7 @@ export async function createHub(env: HubEnvironment) {
         case 'operation_undo': return await undo(args.operationId);
         case 'agent_updates_check': return await checkAgentUpdates(args.force);
         case 'agent_update_preview': return await previewAgentUpdate(args.agent);
-        case 'updates_check': return await checkUpdates();
+        case 'updates_check': return await checkUpdates(false);
         case 'updates_configure': return await configureUpdates({ mode: args.mode, installationId: args.installationId, projectId: selectedProjectId || undefined });
         case 'updates_run': return await runAutomaticUpdates(true);
         default: throw new Error('This tool is not part of the local library.');
@@ -1006,6 +1272,12 @@ export async function createHub(env: HubEnvironment) {
     }
   }
   return {
+    initialSnapshot,
+    // Wait for any transient MCP/project scope to be restored. Opening search
+    // must not start another agent scan when a committed inventory exists.
+    searchSnapshot: () => serial(async () => lastSnapshot ?? scan(selectedProjectId, false)),
+    recoveryJournal: (id: string) => recovery.some(item => item.id === id && item.status === 'needs-review')
+      ? join(dataDir, 'operations', id, 'operation.json') : undefined,
     scan: (id?: string | null, candidate?: Snapshot, onProgress?: (phase: ScanPhase) => void) => serial(() => candidate && candidate === lastSnapshot && candidate.selectedProjectId === id ? Promise.resolve(candidate) : scan(id, true, onProgress)),
     refreshNative: () => serial(refreshNative),
     addProject: (path: string) => serial(() => addProject(path)),

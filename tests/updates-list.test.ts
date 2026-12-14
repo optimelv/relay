@@ -12,14 +12,25 @@ const show = (pack: PackageRecord, overrides: Partial<Parameters<typeof UpdatesL
 
 const reviewButtons = (html: string) => html.match(/<button[^>]*aria-label="Review update[^>]*>/g) || [];
 
+test('recent undo actions identify the affected agent and scope even for identical names', () => {
+  const pack = library(installation('one'));
+  const recent = (['Personal', 'Project / Atlas'] as const).map(scope => ({
+    name: 'same-name', agent: 'codex' as const, scope, kind: 'remove' as const, undoId: scope, at: '2026-01-01T00:00:00Z',
+  }));
+  const html = show(pack, { recent, onUndo() {} });
+  assert.match(html, /aria-label="Undo remove of same-name in Codex, Personal"/);
+  assert.match(html, /aria-label="Undo remove of same-name in Codex, Project \/ Atlas"/);
+  assert.doesNotMatch(show(pack, { recent, agent: 'claude', onUndo() {} }), /Recent changes/);
+});
+
 test('available libraries expose review for each recorded installation with its real agent and scope; native paths stay in the inspector', () => {
   const user = installation('one');
   const project = installation('two', { agent: 'claude', scope: 'project', projectPath: '/work/project' });
   const pack = library(user, project);
   const html = show(pack);
   assert.match(html, /Updates available/);
-  assert.match(html, /Review update for one in Codex · User/);
-  assert.match(html, /Review update for two in Claude Code · Project/);
+  assert.match(html, /Review update for one in Codex, Personal/);
+  assert.match(html, /Review update for two in Claude Code, Project \/ project/);
   assert.doesNotMatch(html, /\/native\/one\/SKILL.md/);
   assert.doesNotMatch(html, /\/native\/two\/SKILL.md/);
   assert.equal(reviewButtons(html).length, 2);
@@ -35,7 +46,7 @@ test('local changes have a separate state and keep replacement protection explic
   assert.match(html, /Local changes/);
   assert.match(html, /block replacement/);
   assert.match(html, /Local edits are preserved/);
-  assert.match(html, /No available updates in this view/);
+  assert.match(html, /Run a check to look for skill updates/);
   assert.doesNotMatch(html, /Ready for review/);
   assert.match(html, /<details class="updates-group modified">/);
   assert.equal(reviewButtons(html).length, 1, 'Inspection still uses the backend review, which blocks overwriting local changes');
@@ -69,7 +80,9 @@ test('native and account plugin owners appear once, with clear native update own
   assert.match(html, /Updates managed by Claude Code/);
   assert.match(html, /Updates managed by your Codex account/);
   assert.match(html, /Codex account/);
-  assert.match(html, /Plugin · project/);
+  assert.match(html, /Project plugin/);
+  assert.match(show(pack, { projectName: 'Atlas' }), /Project plugin \/ Atlas/);
+  assert.match(show(library({ ...claude, pluginScope: 'local' }), { projectName: 'Atlas' }), /Local plugin \/ Atlas/);
   assert.doesNotMatch(show(library(child)), /Review update for bundled/);
   assert.ok(updateUnavailableReason(installation('managed', { scope: 'managed' })));
   assert.ok(updateUnavailableReason(installation('plugin-owned', { pluginId: 'example@market' })), 'Plugin ownership blocks replacement even when scope is inconsistent');
@@ -94,10 +107,16 @@ test('package summaries stay compact while installation actions remain in collap
   assert.match(header, /Show installations/);
   assert.doesNotMatch(header, /SKILL.md|skill-0|Manage library/);
   assert.match(html, /class="update-library-details"[^>]*hidden=""/);
-  assert.match(html, /aria-label="Show installation details/);
+  assert.match(html, /aria-label="Show installations for/);
   assert.match(html, /aria-expanded="false"/);
   assert.doesNotMatch(html, /\/native\/skill-29\/SKILL.md/);
   assert.equal(reviewButtons(html).length, 30, 'Each explicit review remains available after expansion');
+});
+
+test('a lone update identifies its scope in the header and names the actual skill in details', () => {
+  const html = show(library(installation('only-one', { scope: 'project', projectPath: '/work/Atlas' })));
+  assert.equal((html.match(/class="installation-scope">Project \/ Atlas</g) || []).length, 1);
+  assert.match(html, /<b>only-one<\/b>/);
 });
 
 test('a single eligible owner has one direct review action even beside blocked owners', () => {
@@ -129,12 +148,12 @@ test('mixed owner states appear in both groups with only their own installations
 test('agent filters never borrow another agent update state', () => {
   const pack = library(installation('codex-outdated', { updateState: 'available' }), installation('claude-current', { agent: 'claude', updateState: 'current' }));
   const html = show(pack, { agent: 'claude' });
-  assert.match(html, /No available updates in this view/);
+  assert.match(html, /Run a check to look for skill updates/);
   assert.equal(reviewButtons(html).length, 0);
   assert.equal(updateInstallations(pack, 'claude', 'available').length, 0);
   assert.equal(updateInstallations(pack, 'codex', 'available').length, 1);
   const edited = show({ ...pack, installations: [pack.installations[0], { ...pack.installations[1], updateState: 'modified' }] }, { agent: 'claude' });
-  assert.match(edited, /No available updates in this view/);
+  assert.match(edited, /Run a check to look for skill updates/);
   assert.match(edited, /Local changes/);
   assert.doesNotMatch(edited, /Review update for codex-outdated/);
 });
@@ -147,4 +166,15 @@ test('legacy package state applies only when an owner state is absent', () => {
   assert.deepEqual(updateInstallations(pack, 'all', 'available'), [legacy]);
   assert.equal(reviewButtons(show(pack)).length, 1);
   assert.deepEqual(updateInstallations({ ...pack, updateState: 'modified' }, 'all', 'modified'), [legacy]);
+});
+
+test('zero successful checks distinguish failed requests from unlinked standalone skills', () => {
+  const sourceNeeded = installation('unlinked', { source: undefined, updateState: 'unknown' });
+  const html = show(library(sourceNeeded), { check: { checked: 0, unverified: 1, failures: ['upstream unavailable'] } });
+  assert.match(html, /No sources verified in the last check/);
+  assert.match(html, /Checks failed/);
+  assert.match(html, /upstream unavailable/);
+  assert.match(html, /Source needed/);
+  assert.match(html, /Link source/);
+  assert.doesNotMatch(html, /No updates from checked sources/);
 });

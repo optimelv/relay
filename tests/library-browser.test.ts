@@ -12,6 +12,17 @@ const member = (id: string, name: string, description: string, agent: Installati
 const pack = (...installations: Installation[]): PackageRecord => ({ id: 'motion-kit', name: 'unknown-owner/motion-kit', source: 'https://github.com/unknown-owner/motion-kit', description: '', installations, skillCount: new Set(installations.map(item => item.name)).size, collectionIds: [], updateState: 'unknown' });
 const render = (source: PackageRecord, selectedId: string | null = null, query = '', agent: 'all' | 'codex' | 'claude' = 'all') => renderToStaticMarkup(createElement(LibraryBrowser, { packages: [source], selectedId, query, agent, disabled: false, onSelect() {}, onManage() {} }));
 
+test('same-name library cards identify personal and project copies without adding scope to unrelated folders', () => {
+  const personal = pack(member('a', 'unknown', 'Inspect a file.', 'codex', true));
+  const project = { ...pack({ ...personal.installations[0], id: 'b', scope: 'project', projectPath: '/work/Atlas' }), id: 'second' };
+  const markup = renderToStaticMarkup(createElement(LibraryBrowser, {
+    packages: [personal, project], selectedId: null, query: '', agent: 'all', disabled: false, onSelect() {}, onManage() {},
+  }));
+  assert.match(markup, /class="installation-scope">Personal</);
+  assert.match(markup, /class="installation-scope">Project \/ Atlas</);
+  assert.doesNotMatch(render(personal), /installation-scope/);
+});
+
 test('library cards separate count and agent tags; source and native paths stay out of the overview', () => {
   const source = pack(member('one', 'animate', 'Build animations.', 'codex', true), member('two', 'animate', 'Build animations.', 'claude', true));
   const html = render(source);

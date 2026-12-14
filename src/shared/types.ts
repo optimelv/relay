@@ -1,3 +1,4 @@
+import type { QuickSearchApi, SearchShortcut, ShortcutStatus, SearchTarget } from './quick-search.js';
 import type { LibraryOrganization, TopicId } from './library-organization.js';
 export type AgentId = 'codex' | 'claude';
 export type SkillMode = 'on' | 'name-only' | 'user-invocable-only' | 'off';
@@ -34,29 +35,34 @@ export interface AutomaticUpdatesPolicy {
 export interface ConfigureUpdatesRequest { mode: UpdateMode | 'inherit'; installationId?: string; projectId?: string }
 export interface DescriptionSettings { provider: 'off' | AgentId }
 export interface ConfigureDescriptionsRequest extends DescriptionSettings { retry?: boolean }
+export interface RecoveryResult { id: string; name: string; status: 'restored' | 'needs-review' }
 export interface Snapshot {
+  cached?: boolean;
+  recentChanges?: { undoId: string; kind: 'install' | 'update' | 'remove' | 'adopt'; name: string; agent: AgentId; scope: string; at: string }[];
+  recovery?: RecoveryResult[];
   descriptions?: DescriptionSettings & { pending: number; error?: string };
   codexAccountInventory?: { status: 'fresh' | 'stale' | 'unavailable'; confirmedAt?: string };
   marketplaces?: NativeMarketplace[];
   automaticUpdates?: AutomaticUpdatesPolicy;
   sourceDiscovery?: 'running' | 'idle';
   publicSourceLookup?: boolean;
-  skillUpdateCheck?: { checked: number; unverified: number; failures: string[] };
+  skillUpdateCheck?: { at?: string; checked: number; unverified: number; failures: string[] };
   agents: AgentStatus[]; packages: PackageRecord[]; projects: Project[]; collections: Collection[];
   selectedProjectId: string | null; scannedAt: string; warnings: string[];
 }
-export interface PlanItem { id: string; name: string; description: string; destination: string; conflict: boolean }
+export interface PlanItem { duplicate?: boolean; subpath?: string; plugin?: string; id: string; name: string; description: string; destination: string; conflict: boolean }
 export interface FileChange { path: string; status: 'added' | 'removed' | 'modified'; before?: string; after?: string; binary?: boolean }
 export interface ReviewPlan {
   id: string; kind: 'adopt' | 'install' | 'update' | 'remove' | 'mode' | 'plugin' | 'agent-update'; title: string; summary: string;
-  agent: AgentId; scopeLabel: string; warnings: string[]; canApply: boolean;
+  agent: AgentId; scopeLabel: string; targetScope?: string; warnings: string[]; canApply: boolean;
+  pluginSource?: { repository: string; nativeIds: string[]; skipped: string[] };
   items?: PlanItem[]; changes?: FileChange[]; revision?: string; localModified?: boolean;
   installer?: string; command?: string; currentVersion?: string; latestVersion?: string;
   accountDetails?: { pluginId: string; remotePluginId?: string; version?: string; developer?: string; skills: string[]; hooks: string[]; apps: string[]; mcpServers: string[]; scheduledTasks: number; appTemplates?: string[]; undo: string; privacyPolicyUrl?: string; termsOfServiceUrl?: string; requiresInstallationDisclosure?: boolean };
 }
 export interface OperationResult { snapshot: Snapshot; message: string; undoId?: string }
 export interface CatalogSkill { id: string; source: string; skillId: string; name: string; installs?: number; url: string; repository: string }
-export interface ActionRequest { installationId: string; action: 'adopt' | 'update' | 'remove' | 'mode'; mode?: SkillMode; settingScope?: 'user' | 'project-local'; projectId?: string }
+export interface ActionRequest { installationId: string; action: 'adopt' | 'update' | 'remove' | 'mode'; mode?: SkillMode; settingScope?: 'user' | 'project-local'; projectId?: string; sourceUrl?: string }
 export type ScanPhase = 'agents' | 'sources' | 'organizing';
 export interface ScanProgress { requestId: string; phase: ScanPhase }
 export type AgentSetupAction = 'install' | 'enable' | 'sign-in' | 'test';
@@ -64,10 +70,16 @@ export interface AgentSetupStatus {
   id: AgentId;
   installed: boolean;
   auth: 'signed-in' | 'signed-out' | 'unknown';
-  tools: 'missing' | 'enabled' | 'conflict' | 'unavailable';
+  tools: 'missing' | 'enabled' | 'conflict' | 'unavailable' | 'not-packaged' | 'installer';
 }
 
 export interface RelayApi {
+  searchShortcut?(): Promise<ShortcutStatus | undefined>;
+  setSearchShortcut?(value: SearchShortcut): Promise<ShortcutStatus | undefined>;
+  takeSearchTarget?(): Promise<SearchTarget | undefined>;
+  onSearchTarget?(callback: () => void): () => void;
+  initialSnapshot?(): Promise<Snapshot>;
+  showRecovery?(id: string): Promise<void>;
   agentSetupStatus?(): Promise<AgentSetupStatus[]>;
   applyAgentSetup?(id: AgentId, action: AgentSetupAction): Promise<AgentSetupStatus>;
   onScanProgress?(callback: (progress: ScanProgress) => void): () => void;
@@ -79,7 +91,7 @@ export interface RelayApi {
   createCollection(name: string): Promise<Snapshot>;
   assignCollection(packageId: string, collectionId: string | null): Promise<Snapshot>;
   previewInstall(input: { url: string; agent: AgentId; scope: InstallScope; projectId?: string }): Promise<ReviewPlan>;
-  previewNativePlugin(input: { pluginId: string; marketplaceSource?: string }): Promise<ReviewPlan>;
+  previewNativePlugin(input: { agent?: 'codex' | 'claude'; pluginId: string; marketplaceSource?: string }): Promise<ReviewPlan>;
   previewAccountPlugin(input: { pluginId: string }): Promise<ReviewPlan>;
   previewAction(input: ActionRequest): Promise<ReviewPlan>;
   applyPlan(planId: string, itemIds?: string[], background?: boolean): Promise<OperationResult>;
@@ -93,4 +105,4 @@ export interface RelayApi {
   configureDescriptions(input: ConfigureDescriptionsRequest): Promise<Snapshot>;
   runAutomaticUpdates(): Promise<Snapshot>;
 }
-declare global { interface Window { relay: RelayApi } }
+declare global { interface Window { relay: RelayApi; quickSearch?: QuickSearchApi } }

@@ -21,12 +21,15 @@ import { nativePath } from './native-path.js';
 import { toolDefinitions } from './tools.js';
 import { createSnapshotHandoff } from './snapshot-handoff.js';
 
+import { createQuickSearch } from './quick-search.js';
+
 let mainWindow: BrowserWindow | undefined;
 let showRequested = !process.argv.includes('--relay-headless');
 let openWindow: (() => Promise<void>) | undefined;
 let closing = false;
 let quitting = false;
-const devUrl = process.env.RELAY_DEV_URL;
+// A distributed app must use its own renderer, even when launched from a development shell.
+const devUrl = app.isPackaged ? undefined : process.env.RELAY_DEV_URL;
 if (devUrl && devUrl !== 'http://127.0.0.1:5190') throw new Error('Invalid development origin.');
 if (process.env.RELAY_DATA_DIR && !resolve(process.env.RELAY_DATA_DIR).startsWith('/private/tmp/')) throw new Error('RELAY_DATA_DIR is only supported under /private/tmp for tests.');
 app.setName('Relay');
@@ -54,7 +57,7 @@ else {
     const changed = () => { handoff.invalidate(); if (!closing) { if (refreshing) { refreshAgain = true; return; } if (refreshTimer) clearTimeout(refreshTimer); refreshTimer = setTimeout(() => { refreshTimer = undefined; void refresh().catch(() => mainWindow?.webContents.send('relay:changed')); }, 300); } };
     // Derived metadata changes do not invalidate every native project inventory.
     const libraryChanged = () => { handoff.invalidate(); if (!closing) mainWindow?.webContents.send('relay:changed'); };
-    const hub = await createHub({ home: homedir(), dataDir, describeSkills: createDescriptionAgent({ home: homedir(), codexCommand: agentCommand('codex'), claudeCommand: agentCommand('claude') }), catalogSearch: catalog.searchSkills, repositorySearch: searchRepositoryCandidates, historyLookup: (repository, path, hashes) => findHistoricalSkillRevision(repository, path, hashes).catch(() => findHistoricalSkillRevisionViaGit(repository, path, hashes, join(dataDir, 'identity-staging'))), repositoryUpstream: getRepositoryUpstream, onLibraryChanged: libraryChanged, nativePlugins: createNativePluginInstaller({ home: homedir(), dataDir, codexCommand: agentCommand('codex') }), agentUpdater: createAgentUpdater({ home: homedir(), codexCommand: agentCommand('codex'), claudeCommand: agentCommand('claude') }), accountPlugins: createAccountPluginService({ codexCommand: agentCommand('codex'), cwd: homedir() }), agents: createAgentsAdapter({ home: homedir(), codexCommand: agentCommand('codex'), claudeCommand: agentCommand('claude') }) });
+    const hub = await createHub({ home: homedir(), dataDir, cacheStartup: true, describeSkills: createDescriptionAgent({ home: homedir(), codexCommand: agentCommand('codex'), claudeCommand: agentCommand('claude') }), catalogSearch: catalog.searchSkills, repositorySearch: searchRepositoryCandidates, historyLookup: (repository, path, hashes) => findHistoricalSkillRevision(repository, path, hashes).catch(() => findHistoricalSkillRevisionViaGit(repository, path, hashes, join(dataDir, 'identity-staging'))), repositoryUpstream: getRepositoryUpstream, onLibraryChanged: libraryChanged, nativePlugins: createNativePluginInstaller({ home: homedir(), dataDir, codexCommand: agentCommand('codex'), claudeCommand: agentCommand('claude') }), agentUpdater: createAgentUpdater({ home: homedir(), codexCommand: agentCommand('codex'), claudeCommand: agentCommand('claude') }), accountPlugins: createAccountPluginService({ codexCommand: agentCommand('codex'), cwd: homedir() }), agents: createAgentsAdapter({ home: homedir(), codexCommand: agentCommand('codex'), claudeCommand: agentCommand('claude') }) });
     const watcher = watchNativeSkills({ home: homedir(), codexHome: process.env.CODEX_HOME, claudeConfigDir: process.env.CLAUDE_CONFIG_DIR, stateHome: process.env.XDG_STATE_HOME }, changed);
     // Account-only installs have no filesystem event; reconcile the selected context.
     const accountRefresh = setInterval(() => {
@@ -71,8 +74,9 @@ else {
       finally { refreshing = false; if (refreshAgain) { refreshAgain = false; changed(); } }
     }
     const service = await startService(process.env.RELAY_DATA_DIR || app.getPath('userData'), request => {
-      handoff.invalidate();
       const value = request as { tool: string; input: Parameters<typeof catalog.searchSkills>[0] };
+      if (value.tool === 'status_ping') return Promise.resolve({ ready: !closing });
+      handoff.invalidate();
       return value.tool === 'catalog_search' ? catalog.searchSkills(value.input) : hub.agentCall(request);
     }, libraryChanged);
     const id = z.string().min(1).max(128);
@@ -83,7 +87,25 @@ else {
       bundledMcp: join(process.resourcesPath, 'app.asar.unpacked', '.electron', 'mcp.cjs'),
       command: id => agentCommand(id === 'codex' ? 'codex' : 'claude'),
     });
+    const quick = process.platform === 'darwin' ? createQuickSearch({
+      dataDir, devUrl,
+      snapshot: () => hub.searchSnapshot(),
+      openLibrary: async () => {
+        if (closing) return;
+        await openWindow?.();
+        mainWindow?.webContents.send('relay:quick-target');
+      },
+    }) : undefined;
     const handlers: Record<string, { args: z.ZodType; run: (...values: any[]) => Promise<unknown> }> = {
+      searchShortcut: { args: z.tuple([]), run: async () => quick?.shortcut.status() },
+      setSearchShortcut: { args: z.tuple([z.enum(['Alt+R', 'Alt+Command+R', 'off'])]), run: async value => quick?.shortcut.configure(value) },
+      takeSearchTarget: { args: z.tuple([]), run: async () => quick?.takeTarget() },
+      initialSnapshot: { args: z.tuple([]), run: () => hub.initialSnapshot() },
+      showRecovery: { args: z.tuple([z.uuid()]), run: async id => {
+        const journal = hub.recoveryJournal(id);
+        if (!journal) throw new Error('That recovery record is unavailable.');
+        shell.showItemInFolder(journal);
+      } },
       agentSetupStatus: { args: z.tuple([]), run: () => agentSetup.status() },
       applyAgentSetup: { args: z.tuple([agent, z.enum(['install', 'enable', 'sign-in', 'test'])]), run: async (id, action) => {
         const result = await agentSetup.apply(id, action);
@@ -97,9 +119,9 @@ else {
       createCollection: { args: z.tuple([z.string().trim().min(1).max(60)]), run: name => hub.createCollection(name) },
       assignCollection: { args: z.tuple([id, id.nullable()]), run: (packageId, collectionId) => hub.assignCollection(packageId, collectionId) },
       previewInstall: { args: z.tuple([z.object({ url: z.string().min(1).max(2048), agent, scope: z.enum(['user', 'project']), projectId: id.optional() }).strict()]), run: input => hub.previewInstall(input) },
-      previewNativePlugin: { args: z.tuple([z.object({ pluginId: id, marketplaceSource: z.string().min(1).max(2048).optional() }).strict()]), run: input => hub.previewNativePlugin(input) },
+      previewNativePlugin: { args: z.tuple([z.object({ agent: z.enum(['codex', 'claude']).optional(), pluginId: id, marketplaceSource: z.string().min(1).max(2048).optional() }).strict()]), run: input => hub.previewNativePlugin(input) },
       previewAccountPlugin: { args: z.tuple([z.object({ pluginId: z.string().min(3).max(256) }).strict()]), run: input => hub.previewAccountPlugin(input) },
-      previewAction: { args: z.tuple([z.object({ installationId: id, action: z.enum(['update', 'remove', 'mode', 'adopt']), mode: z.enum(['on', 'off', 'name-only', 'user-invocable-only']).optional(), settingScope: z.enum(['user', 'project-local']).optional(), projectId: id.optional() }).strict()]), run: input => hub.previewAction(input) },
+      previewAction: { args: z.tuple([z.object({ installationId: id, action: z.enum(['update', 'remove', 'mode', 'adopt']), mode: z.enum(['on', 'off', 'name-only', 'user-invocable-only']).optional(), settingScope: z.enum(['user', 'project-local']).optional(), projectId: id.optional(), sourceUrl: z.string().min(1).max(2048).optional() }).strict()]), run: input => hub.previewAction(input) },
       applyPlan: { args: z.tuple([id, z.array(id).max(2000).optional(), z.boolean().optional()]), run: (planId, items, background) => hub.applyPlan(planId, items, background) },
       discardPlan: { args: z.tuple([z.uuid()]), run: planId => hub.discardPlan(planId) },
       undo: { args: z.tuple([id]), run: operationId => hub.undo(operationId) },
@@ -118,12 +140,13 @@ else {
       const expected = devUrl || pathToFileURL(join(__dirname, '..', 'dist', 'index.html')).href;
       if (url.split('#')[0] !== expected && url.split('#')[0] !== expected + '/') throw new Error('Unauthorized origin.');
       const values = handler.args.parse(args) as unknown[];
-      if (method !== 'scan') handoff.invalidate();
+      if (!['scan', 'searchShortcut', 'setSearchShortcut', 'takeSearchTarget'].includes(method)) handoff.invalidate();
       const result = await handler.run(...values);
       if (result && typeof result === 'object' && 'projects' in result && Array.isArray(result.projects)) watcher.setProjects(result.projects.map((project: { path: string }) => project.path));
       return result;
     });
     openWindow = async () => {
+      quick?.shortcut.start();
       app.dock?.show();
       if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.show(); mainWindow.focus(); return; }
       mainWindow = new BrowserWindow({ title: 'Relay', width: 1380, height: 920, minWidth: 720, minHeight: 560, backgroundColor: '#000000', titleBarStyle: 'hiddenInset', webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
@@ -146,6 +169,7 @@ else {
       if (refreshTimer) clearTimeout(refreshTimer);
       clearInterval(accountRefresh);
       watcher.close();
+      quick?.dispose();
       agentSetup.dispose();
       service.stop();
       void hub.dispose().finally(async () => { await service.dispose(); quitting = true; app.quit(); });

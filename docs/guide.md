@@ -8,15 +8,41 @@ A free, MIT-licensed desktop hub for the skills already installed in **Codex and
 
 ## Run
 
-Run Relay from source on an Apple Silicon Mac, or use `npm run package` to create a local DMG and ZIP in `release/`.
+[Install with your agent, NPX or Homebrew](../INSTALL.md). Use one installation method for the app and its updates.
+
+For the packaged app, follow the [illustrated Mac installation steps](../README.md#run-on-your-mac). The DMG includes the runtime. You can browse your local library without Node.js or a Relay account.
+
+If you installed Relay manually, quit it before copying the update. Choose **Replace** and keep one installed copy at `/Applications/Relay.app`. Eject the disk image, then launch that copy. If another version opens, check **Show in Finder** in Relay’s Dock menu and look for a second copy in `~/Applications`. Keep your library and agent settings.
+
+If a skill links to a folder in Documents, macOS may ask whether Relay can read that folder. This is separate from the first-open warning. Skills in locations you decline to share may be unavailable.
+
+### Verify the download
+
+Download the DMG and its matching `.dmg.sha256` file from the same [Relay release](https://github.com/optimelv/relay/releases). Keep their original names. Open Terminal in the folder containing both files and run this command for version 0.1.0.
+
+```sh
+shasum -a 256 -c Relay-0.1.0-macos-arm64.dmg.sha256
+```
+
+Look for `Relay-0.1.0-macos-arm64.dmg: OK`. The checksum confirms that the bytes match the listed file. It cannot verify the publisher. If the check fails or macOS reports damage or detected malware, stop.
+
+Apple hasn’t notarized this build. If you trust the copy and macOS can’t verify Relay, dismiss the notice with **Done**. Under **System Settings → Privacy & Security → Security**, choose **Open Anyway** for **Relay** and confirm. Your Mac may ask for Touch ID or your password. Keep the system-wide settings unchanged.
+
+The button appears after a blocked launch and [usually remains for about an hour](https://support.apple.com/en-gb/guide/mac-help/mh40617/mac). If it’s missing, try opening Relay from Applications again. A managed Mac may require your administrator’s approval.
+
+### Build from source
+
+Build on an Apple silicon Mac with Git, Apple’s Command Line Tools and arm64 Node.js 24 or later.
 
 ```sh
 npm ci
-npm run build
-npm start
+npm run package:app
+open release/Relay-darwin-arm64
 ```
 
-Requirements: Node.js 24+, Git, and a separately installed `codex` and/or `claude` CLI. Native verification on 14 October 2026 used Codex 0.162.0 and Claude Code 2.1.296. The packaged app preserves the PATH inherited at launch and appends `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin` for common Mac installations. Shell-manager-only custom paths may still require a terminal launch. Claude Code and Codex are separate products; their accounts/usage terms still apply to agent work.
+Move **Relay.app** to Applications and open it there. Onboarding can install the Codex or Claude Code CLI. Local library management works without a provider login. Agent tools use the packaged launcher and require the app to stay at a stable path.
+
+For development, `npm run build && npm start` starts Electron from source. Use the packaged app to enable the bundled MCP tools. Native checks on 13 December 2026 used Codex 0.175.0 and Claude Code 2.1.319. The packaged app preserves the PATH inherited at launch and appends `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin` for common Mac installations. Shell-manager-only custom paths may still require a terminal launch. Claude Code and Codex are separate products; their accounts/usage terms still apply to agent work.
 
 ```sh
 npm run dev       # Electron + Vite at 127.0.0.1:5190
@@ -25,7 +51,7 @@ npm run test:native # public GitHub fetch + native writes in temporary configs o
 npm run package   # locally signed macOS .app, DMG and ZIP for the current architecture
 ```
 
-Packaging seals and verifies the app in a temporary local folder, then produces a DMG with an Applications shortcut and a ZIP without Finder resource metadata. Both the app and mounted DMG use the Relay icon from `assets/app/`. The current signature is ad-hoc for local testing, not an Apple Developer ID or notarization. Public macOS distribution still needs those steps; no Gatekeeper settings are changed by Relay.
+[Packaging and verification](../scripts/PACKAGING.md) covers local builds, the installer and the separate Developer ID release process. The default commands produce ad-hoc signed builds.
 
 ## Browser preview for development
 
@@ -44,6 +70,12 @@ This is development tooling bound to loopback. Reload after rebuilding or changi
 
 For a separate native test service, use `RELAY_DATA_DIR=/private/tmp/<test>/data RELAY_PREVIEW_PORT=5194 npm run browser:preview`. The optional port is validated; the normal service remains on 5191. This uses native agents, unlike `--fixture`'s temporary adapter.
 
+## Quick search
+
+With Relay running on your Mac, press **⌥R** (Option–R) in any app. Search by skill, task or library. Use **↑** and **↓** to select a result, **Return** to open it in Relay, **⌘C** to copy its name, or **Esc** to go back to your app.
+
+Closing the main window keeps quick search available. Quitting Relay releases the shortcut. In **Settings → Quick search**, choose **⌥⌘R** or **Off** to keep typing ® with **⌥R**. If another app already owns the shortcut, choose the alternative or free it and click **Retry**.
+
 ## Agent setup
 
 On first launch, Relay offers optional Codex and Claude Code setup. Open the library to skip it or return via Settings → Agent setup. Relay detects installed CLIs, can run the official macOS installers, and can start the native browser sign-in. A provider login is optional for local library management.
@@ -52,28 +84,27 @@ Enable Relay tools registers the bundled local MCP launcher in the selected agen
 
 ## MCP and CLI
 
-The app, CLI and MCP share one local Relay service. The CLI or MCP launches that service headlessly when it is not running, so the GUI may stay closed. The service runs locally; Codex account plugin operations contact Codex through its native app-server. Relay exposes 20 MCP tools: `library_list`, `sources_check`, `project_add`, `collection_create`, `collection_assign`, `package_group`, `package_ungroup`, `skill_install_preview`, `plugin_install_preview`, `account_plugin_install_preview`, `skill_action_preview`, `plan_apply`, `plan_discard`, `operation_undo`, `updates_check`, `agent_updates_check`, `agent_update_preview`, `updates_configure`, `updates_run` and `catalog_search`.
+The app, CLI and MCP share one local Relay service. The CLI or MCP launches that service headlessly when it is not running, so the GUI may stay closed. The service runs locally; Codex account plugin operations contact Codex through its native app-server. Relay exposes `status_ping`, `library_list`, `descriptions_configure`, `sources_configure`, `sources_check`, `project_add`, `collection_create`, `collection_assign`, `package_group`, `package_ungroup`, `skill_install_preview`, `plugin_install_preview`, `account_plugin_install_preview`, `skill_action_preview`, `plan_apply`, `plan_discard`, `operation_undo`, `updates_check`, `agent_updates_check`, `agent_update_preview`, `updates_configure`, `updates_run` and `catalog_search`.
 
-For a packaged app in `/Applications`, use the physical bundled scripts:
-
-```sh
-node /Applications/Relay.app/Contents/Resources/app.asar.unpacked/.electron/cli.cjs tools
-node /Applications/Relay.app/Contents/Resources/app.asar.unpacked/.electron/cli.cjs library_list '{}'
-```
-
-Point a standard stdio MCP configuration at the matching bundled `mcp.cjs` file (adjust the app path if Relay is installed elsewhere):
+For a packaged app installed in `/Applications`, use the stable MCP launcher. It uses Relay's bundled Electron runtime, so the MCP client does not need a separate Node installation or a path into the versioned JavaScript bundle:
 
 ```json
 {
   "mcpServers": {
     "relay": {
-      "command": "node",
-      "args": [
-        "/Applications/Relay.app/Contents/Resources/app.asar.unpacked/.electron/mcp.cjs"
-      ]
+      "command": "/Applications/Relay.app/Contents/Resources/relay-mcp"
     }
   }
 }
+```
+
+Adjust the app path if Relay is installed elsewhere. **Settings → Agent setup → Enable Relay tools** writes the matching launcher path for the selected agent and checks that it starts. A pre-existing `relay` entry is preserved. Start a new agent session after configuration changes.
+
+For packaged CLI inspection, use that same bundled runtime with the physical CLI script:
+
+```sh
+ELECTRON_RUN_AS_NODE=1 /Applications/Relay.app/Contents/MacOS/Relay /Applications/Relay.app/Contents/Resources/app.asar.unpacked/.electron/cli.cjs tools
+ELECTRON_RUN_AS_NODE=1 /Applications/Relay.app/Contents/MacOS/Relay /Applications/Relay.app/Contents/Resources/app.asar.unpacked/.electron/cli.cjs library_list '{}'
 ```
 
 Account plugin actions use the same preview/apply/undo flow in the desktop app, CLI and MCP. For a source checkout after `npm run build`:
@@ -120,9 +151,9 @@ The approach was informed by [Tastecode's CLI update adapters](https://github.co
 - Pick a project and see its installed skills alongside personal/global skills.
 - Review a public GitHub repository, `/tree/ref/subpath` folder link or direct `SKILL.md` link, select skills and install directly into agent directories. Existing targets are never silently overwritten.
 - Codex standalone on/off through `skills/config/write` (global setting); Claude standalone on/name-only/user-invocable-only/off via personal or project-local settings.
-- Claude plugin enable/disable through its native CLI. Plugin caches and managed resources are never rewritten by Relay.
+- Install compatible GitHub plugins for Codex or Claude Code and undo the installation. Use the Claude CLI through Relay to enable or disable Claude plugins.
 - Review and install complete Codex account plugins, remove their account root, and undo through native inverse actions. Reviews show the version, declared skills, hooks, apps, MCP servers and scheduled tasks.
-- Check updates for tracked skills and external copies with a verified source and matching files. The Updates view reports skipped and failed checks. Review changes before applying an external update. Known local edits or unknown baselines block automatic replacement.
+- Check updates for tracked skills and external copies with a verified source and matching files. The Updates view distinguishes successful checks, failures and skills that need a source. Link a GitHub source to a standalone installation by matching its full files. For an older export, use the exact GitHub commit; future checks then follow the default branch. Review changes before applying an external update. Known local edits or unknown baselines block automatic replacement.
 - Remove a standalone installation and undo. Symlink removal preserves its target. Shared canonical directories are protected.
 - Before applying or undoing, recheck the reviewed file state. Private operation journals and backups support restoration.
 
@@ -142,7 +173,19 @@ Agents can configure public lookups with `sources_configure {"enabled":true}` af
 
 The library is a fresh native/filesystem inventory, not proof of every already-running chat's loaded state. Reload or restart an existing agent session after changing its skills. No Codex Cloud synchronisation is included. Claude project-local writes in Git worktrees are blocked where the settings target cannot be resolved safely; open the main checkout.
 
-The GitHub installer supports standalone skill directories. Native Codex plugin install/remove supports configured marketplaces and reviewed new public GitHub marketplaces with repository-local plugin sources and a `.codex-plugin` compatibility manifest. Registered native Codex/Claude marketplaces, including empty entries, are visible in the library and `library_list`. Codex inventories query configured marketplaces directly and use the native experimental `plugin/installed` request for account-managed plugins, avoiding full remote catalogue downloads. Account roots are shown even without local files, with native display names, enabled state and exact identity. Relay refreshes the selected context every minute while its local service runs; filesystem events still reconcile registered projects. Cache presence never proves installation; local-only responses preserve an account-unavailable warning.
+### Install from GitHub
+
+Paste a public GitHub repository, folder, plugin manifest or `SKILL.md` link into **Add source**. You can select one skill or several, including those inside a plugin repository. **Select all** copies the skill folders only. Hooks and MCP servers stay out of these copies. If two skills share a destination, choose one. Existing folders are protected.
+
+For a complete plugin, choose **Personal** and **Review plugin**, then inspect the files before confirming. This enables the plugin across projects. A repository with multiple plugins offers a separate review for each. If there is a compatible plugin manifest but no marketplace, Relay offers to create a local marketplace alongside the plugin. A project selection never changes to a personal install.
+
+Codex uses its native plugin installer. Claude Code first resolves the plugin in a disposable profile. Relay compares the files with the reviewed source and records the installation in the selected Claude configuration. Matching files and settings can be restored with **Undo**. The agents manage subsequent updates to full plugins. Relay skips unverified remote plugin references and blocks unsafe paths, changed payloads and incompatible configurations.
+
+Through CLI or MCP, use `skill_install_preview` with `url`, `agent` and `scope`. Pass the selected `itemIds` with `planId` to `plan_apply`. To review a complete plugin instead, pass the same `agent`, one exact `pluginId` from `pluginSource.nativeIds` and the repository URL pinned to `/tree/<revision>` as `marketplaceSource` to `plugin_install_preview`. Apply that new plan only after reviewing it. Use `plan_discard` for unused previews.
+
+### Marketplace inventory
+
+Registered native Codex/Claude marketplaces, including empty entries, are visible in the library and `library_list`. Codex inventories query configured marketplaces directly and use the native experimental `plugin/installed` request for account-managed plugins, avoiding full remote catalogue downloads. Account roots are shown even without local files, with native display names, enabled state and exact identity. Relay refreshes the selected context every minute while its local service runs; filesystem events still reconcile registered projects. Cache presence never proves installation; local-only responses preserve an account-unavailable warning.
 
 After a confirmed account inventory, a failed or partial plugin check keeps those plugins, their known skills and marketplaces visible as **Stale**, with the original confirmation time, while the account identity remains verifiable. Current availability becomes Unknown and account changes are blocked in the app, CLI and MCP until a new confirmed check succeeds. Confirmed empty inventories remove old entries. The last confirmed metadata survives Relay restarts, scoped to the Codex root, workspace/account, signed-in user and project; it contains no tokens or skill bodies. Missing auth identity, account/root changes and invalid saved data prevent reuse. A new user with no confirmed inventory sees Unavailable rather than guessed cache contents.
 
@@ -152,9 +195,9 @@ Account reviews and undo receipts are also bound to the signed-in account contex
 
 Account installation and removal run through native `plugin/install` and `plugin/uninstall`, with the exact backend identity, reviewed version and account state rechecked before applying. Undo uses the native inverse action rather than filesystem backups, and remains available after restarting Relay. It cannot restore external service connections or authorizations. Removal is blocked for disabled plugins or installed versions that differ from the current catalogue, because Codex cannot restore that prior state safely. A changed account state, identity, version or declared capability blocks undo; an interrupted or uncertain mutation must be checked in Codex before recovery, never blindly retried.
 
-Bundled skill files come from the native skills inventory or from a strictly validated local plugin manifest matching a currently confirmed account installation. Fallback files have Unknown per-skill availability. A Stale inventory preserves previously confirmed metadata and makes no claim of current installation or active-session loading. Marketplace updates, native Claude plugin install/remove, arbitrary private Git hosts, symlinked downloaded content, and automatic conflict merging are outside this release. Remote directory/file limits are enforced. Updates cover the selected skill subtree; external dependencies are not analysed.
+Bundled skill files come from the native skills inventory or from a strictly validated local plugin manifest matching a currently confirmed account installation. Fallback files have Unknown per-skill availability. A Stale inventory preserves previously confirmed metadata and makes no claim of current installation or active-session loading. Use the agent to update a full plugin or remove an existing Claude plugin. Relay can undo a plugin installation it recorded if the files and settings still match. Private Git hosts, links to files outside the selected source and automatic conflict merging are unsupported. Remote directory/file limits are enforced. Updates cover the selected skill subtree; external dependencies are not analysed.
 
-Ordinary shutdown waits for queued operations. A forced process/OS crash can leave a journal and backup under `operations`; this MVP has no crash-recovery UI. Do not delete an unfinished operation's backup; review the journal paths before manual recovery. Moving a backup across filesystems can fail with `EXDEV`; Relay keeps the original data rather than substituting an unverified copy.
+Ordinary shutdown waits for queued operations. After an interrupted standalone file operation, Relay checks its private journal and restores a verified backup only when the files still match the recorded state. The library reports recovered changes; if files changed or recovery cannot be verified, it offers **Show backup folder** for manual review. Keep unfinished operation backups until recovery is resolved. Account-plugin mutations need separate native-account verification and are never blindly retried. Moving a backup across filesystems can fail with `EXDEV`; Relay keeps the original data rather than substituting an unverified copy.
 
 ## UI component sources
 
@@ -184,6 +227,17 @@ The library also searches installed skill descriptions. Open a folder to search 
 
 ### Browse installed skills by task
 
+Relay also reads skills installed outside the app. This [Contextual Writing](https://github.com/optimelv/contextual-writing-skill) example uses the Skills CLI in a project shared by Codex and Claude Code.
+
+<p>
+<a href="https://github.com/optimelv/contextual-writing-skill#get-started">
+<picture>
+  <source media="(max-width: 640px)" srcset="./media/contextual-writing-install-mobile.webp">
+  <img src="./media/contextual-writing-install.webp" alt="The Skills CLI installs Contextual Writing from GitHub. Relay shows the new library with ten skills and tags for Codex and Claude Code." width="1600">
+</picture>
+</a>
+</p>
+
 Skills opens a folder grid with persistent agent/topic navigation in the sidebar. Projects remain above the independently scrolling tree; collections sit below it. Choose a topic or source to read skill descriptions and per-agent availability directly. Expand a skill for its full description; Details opens installation controls, with sources, revisions and native paths inside its Details disclosure. Task counts respect search, agent and topic. Multiword search accepts words in any order within one metadata record or skill, without combining unrelated child descriptions. Matching skill actions open the exact member; author/source searches keep the full skill list. With Organize enabled, the selected native agent interprets each skill name and complete frontmatter description to assign topics and task tags. Basic local matching is used while a result is pending or the agent is off; uncertain agent results stay Unsorted. Topic, tag and agent filters intersect on the individual skill, so opening a topic does not expose every unrelated member of a mixed source library. No author/repository mapping table is used. A library may appear in two topics without duplicated files. Media & audio appears only when relevant skills are installed.
 
 Integrations lists native agent tools and account apps separately. Plugins with discovered SKILL.md files still appear in Skills. Unavailable account contents are labelled Contents unknown, not asserted to be skill-free. MCP and CLI library_list expose the same organization metadata. Source links reuse existing verified/resolved provenance; topics never create update baselines.
@@ -206,7 +260,7 @@ Name/frontmatter-based semantic organization reuses the description queue and pr
 
 Existing UI primitives use the `data-slot` rules in `src/styles.css`. Registry configuration alone does not activate arbitrary Tailwind utilities: adapt new copied components to this stylesheet and verify them visually. Do not replace the theme or add preflight implicitly.
 
-Current UI: the sidebar agent switch filters a single topic/library tree. The pinned footer shows native agent versions and reviewed update actions. Settings contains global automatic updates, organization and public source lookup; per-installation policies remain in Details. The app starts with topic folders.
+Current UI: the sidebar agent switch filters a single topic/library tree. The pinned footer shows native agent versions and reviewed update actions. Settings contains global automatic updates, organization and public source lookup; per-installation policies remain in Details. The app starts with topic folders. On a warm launch it can show the last local library immediately while refreshing status and permissions. If a standalone file operation was interrupted, Relay restores a verified backup when the files still match the journal. When files have changed, it offers the backup folder for manual recovery.
 
 ## Design system
 

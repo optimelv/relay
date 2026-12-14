@@ -501,4 +501,4 @@ SOFTWARE.
 
 The film was produced with [Cinetic](https://github.com/Leonxlnx/cinetic), [Three.js](https://github.com/mrdoob/three.js) and Geist. The keyboard, cards and folders are original animations.
 
-The README shows [Contextual Writing](https://github.com/optimelv/contextual-writing-skill) by optimelv in a demonstration project. The installation excerpt comes from the [Skills CLI](https://github.com/vercel-labs/skills).
+The README shows [Contextual Writing](https://github.com/optimelv/contextual-writing-skill) by optimelv in a demonstration project. The Atlas project and keyboard audit are fictional.

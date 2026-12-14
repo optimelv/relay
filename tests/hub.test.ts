@@ -43,6 +43,27 @@ test('a direct SKILL.md link selects its skill and never substitutes a nested sk
 test('mode plans snapshot unknown config without exposing content and undo restores it', async () => {
   const f = await fixture(); try { await mkdir(join(f.root, 'one')); await mkdir(join(f.home, '.codex')); await writeFile(join(f.home, '.codex', 'config.toml'), '# unknown'); await writeFile(join(f.root, 'one', 'SKILL.md'), skill('one')); const hub = await createHub({ ...f, sourceFetcher: f.sourceFetcher as never }); const snapshot = await hub.scan(); const item = snapshot.packages[0].installations[0]; const plan = await hub.previewAction({ installationId: item.id, action: 'mode', mode: 'off' }); assert.equal(plan.changes, undefined); const applied = await hub.applyPlan(plan.id); assert.ok(applied.undoId); await hub.undo(applied.undoId!); assert.equal(await readFile(join(f.home, '.codex', 'config.toml'), 'utf8'), '# unknown'); } finally { await rm(f.base, { recursive: true, force: true }); } });
 
+test('an exported plugin skill updates from its exact folder and undo excludes plugin configuration', async () => {
+  const f = await fixture();
+  await mkdir(join(f.source, '.claude-plugin'));
+  await writeFile(join(f.source, '.claude-plugin/plugin.json'), JSON.stringify({ name: 'suite', skills: ['./one', './two'] }));
+  await writeFile(join(f.source, 'one', 'reference.md'), 'before');
+  const hub = await installOne(f);
+  try {
+    await writeFile(join(f.source, 'one', 'reference.md'), 'after');
+    await writeFile(join(f.source, 'two', 'reference.md'), 'wrong');
+    const review = await hub.previewAction({ installationId: 'one', action: 'update' });
+    const applied = await hub.applyPlan(review.id);
+    assert.equal(await readFile(join(f.root, 'one', 'reference.md'), 'utf8'), 'after');
+    await assert.rejects(lstat(join(f.root, 'two')), { code: 'ENOENT' });
+    await hub.undo(applied.undoId!);
+    assert.equal(await readFile(join(f.root, 'one', 'reference.md'), 'utf8'), 'before');
+    await writeFile(join(f.source, 'one', '.mcp.json'), '{}');
+    await assert.rejects(hub.previewAction({ installationId: 'one', action: 'update' }), /no longer contains|plugin configuration/);
+    await assert.rejects(lstat(join(f.root, 'one', '.mcp.json')), { code: 'ENOENT' });
+  } finally { await hub.dispose(); await rm(f.base, { recursive: true, force: true }); }
+});
+
 async function installOne(f: Awaited<ReturnType<typeof fixture>>) { const hub = await createHub({ ...f, sourceFetcher: f.sourceFetcher as never }); const plan = await hub.previewInstall({ url: 'https://github.com/acme/skills', agent: 'codex', scope: 'user' }); const one = plan.items!.find(item => item.name === 'one')!; await hub.applyPlan(plan.id, [one.id]); return hub; }
 test('updates bundled files and undo restores all of them', async () => { const f = await fixture(); try { await writeFile(join(f.source, 'one', 'script.sh'), 'old'); const hub = await installOne(f); await writeFile(join(f.source, 'one', 'script.sh'), 'new'); const plan = await hub.previewAction({ installationId: 'one', action: 'update' }); const result = await hub.applyPlan(plan.id); assert.equal(await readFile(join(f.root, 'one', 'script.sh'), 'utf8'), 'new'); await hub.undo(result.undoId!); assert.equal(await readFile(join(f.root, 'one', 'script.sh'), 'utf8'), 'old'); } finally { await rm(f.base, { recursive: true, force: true }); } });
 test('blocks update when local files were edited', async () => { const f = await fixture(); try { const hub = await installOne(f); await writeFile(join(f.root, 'one', 'local'), 'edit'); await writeFile(join(f.source, 'one', 'remote'), 'new'); const plan = await hub.previewAction({ installationId: 'one', action: 'update' }); assert.equal(plan.canApply, false); assert.equal(plan.localModified, true); } finally { await rm(f.base, { recursive: true, force: true }); } });

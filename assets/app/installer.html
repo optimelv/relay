@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Relay installer artwork</title>
+<style>
+@font-face { font-family: Geist; src: url(../../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; }
+* { box-sizing: border-box }
+body {
+  margin: 0; overflow: hidden; color:#f6f7fa; text-align:center;
+  font: 16px/1.35 Geist, sans-serif;
+  background:
+    radial-gradient(ellipse 41% 32% at 23% 68%, #eef4ffc2, transparent 96%),
+    radial-gradient(ellipse 38% 33% at 77% 69%, #d7ddf6cb, transparent 98%),
+    radial-gradient(ellipse 62% 56% at 48% 0%, #0c0c0fe0, transparent 90%),
+    linear-gradient(178deg,#0d1017 4%,#1d2434 30%,#37455f 46%,#92a7cd 67%,#bbc1db 81%,#4a607d);
+  height:100vh;
+}
+header {display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:37px;}
+h1 {display:flex;align-items:center;gap:11px;margin:0;font-size:41px;letter-spacing:-.043em;font-weight:650;line-height:1.04}
+h1 img {height:43px;width:43px;margin-top:1px}
+p {margin:0;color:#d8dbe5;font-size:16px;letter-spacing:-.005em}
+.arrow {position:absolute;width:124px;left:290px;top:184px}
+.art {position:absolute;top:286px;left:0;display:block;width:100%}
+canvas {position:absolute;inset:0;width:100%;height:100%;opacity:.085;mix-blend-mode:overlay}
+</style>
+<header><h1><img alt="" src="../brand/relay-mark-dark.svg">relay</h1><p>Drag Relay to Applications</p></header>
+<svg class="arrow" viewBox="0 0 146 40" fill="none">
+ <defs>
+   <linearGradient id="silver" gradientUnits="userSpaceOnUse" x1="13" x2="124"><stop stop-color="#d8e6ff" stop-opacity="0"/><stop offset="1" stop-color="#e4ecff"/></linearGradient>
+ </defs>
+ <path d="M9 20H131" stroke="url(#silver)" stroke-width="3.8" stroke-linecap="round"/>
+ <path d="M119 6L133 20L119 34" stroke="#e4ecff" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
+<img class="art" src="installer-folders.svg" alt="">
+<canvas></canvas>
+<script>
+const grain=document.querySelector('canvas'), ctx=grain.getContext('2d');
+const pixels=ctx.createImageData(grain.width=innerWidth*devicePixelRatio,grain.height=innerHeight*devicePixelRatio);
+let seed=175;
+for(let i=0;i<pixels.data.length;i+=4){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=seed>>>24;
+  pixels.data[i+3]=255;
+}
+ctx.putImageData(pixels,0,0);
+</script>
+</html>

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import type { AgentId, PackageRecord } from '../shared/types';
 import { libraryTopics, organizationOf, packageName, skillFiles, skillInView, type TopicId } from '../shared/library-organization';
+import { duplicateLibraryLabels } from '../lib/library-labels';
 import { libraryColor } from '../lib/library-color';
 import { ChevronIcon, FolderIcon } from './Icons';
 
@@ -43,6 +44,7 @@ export function AgentLibraryTree({ packages, active, agent, topic, libraryId, di
   const root = useRef<HTMLElement | null>(null);
   const revealed = useRef('');
   const libraries = packages.filter(pack => organizationOf(pack).kind === 'skills');
+  const hints = duplicateLibraryLabels(libraries);
   const pathTopic = topic || (libraryId ? libraryTopics.find(entry => libraries.some(pack => pack.id === libraryId && skillFiles(pack).some(item => skillInView(item, entry.id, '', agent))))?.id : undefined);
   const [openTopics, setOpenTopics] = useState(() => new Set(active && pathTopic ? [`${agent}:${pathTopic}`] : []));
   useEffect(() => {
@@ -67,7 +69,7 @@ export function AgentLibraryTree({ packages, active, agent, topic, libraryId, di
           <button className="tree-disclosure" disabled={disabled} aria-label={`${expanded ? 'Collapse' : 'Expand'} ${scope === 'all' ? '' : scope === 'codex' ? 'Codex ' : 'Claude Code '}${entry.name} libraries`} aria-expanded={expanded} aria-controls={`topic-tree-${key}`} onClick={() => toggle(setOpenTopics, key)}><ChevronIcon size={14}/></button>
           <button data-tree-label className={`tree-label${selected && !libraryId ? ' active' : ''}`} disabled={disabled} title={entry.name} aria-current={selected && !libraryId ? 'page' : undefined} onClick={() => onSelect(scope, entry.id)}><FolderIcon size={15} style={{ color: `var(--folder-dark-${entry.tone})` } as CSSProperties}/><span className="tree-label-text">{entry.name}</span><small>{members.length}</small></button>
         </div>
-        {expanded && <ul id={`topic-tree-${key}`} className="agent-tree-libraries" aria-label={`${entry.name} libraries`}>{members.map(pack => <li key={pack.id}><div className="agent-tree-row"><button data-tree-label data-tree-library={pack.id} className={`tree-label${selected && libraryId === pack.id ? ' active' : ''}`} disabled={disabled} title={pack.name} aria-label={`Open ${packageName(pack)} for ${scope === 'all' ? 'all agents' : scope === 'codex' ? 'Codex' : 'Claude Code'} in ${entry.name}`} aria-current={selected && libraryId === pack.id ? 'page' : undefined} onClick={() => onSelect(scope, entry.id, pack.id)}><FolderIcon size={14} style={{ color: libraryColor(pack) }}/><span className="tree-label-text">{packageName(pack)}</span><small>{new Set(skillFiles(pack).filter(item => skillInView(item, entry.id, '', scope)).map(item => item.name)).size}</small></button></div></li>)}</ul>}
+        {expanded && <ul id={`topic-tree-${key}`} className="agent-tree-libraries" aria-label={`${entry.name} libraries`}>{members.map(pack => <li key={pack.id}><div className="agent-tree-row"><button data-tree-label data-tree-library={pack.id} className={`tree-label${selected && libraryId === pack.id ? ' active' : ''}`} disabled={disabled} title={hints.has(pack.id) ? `${pack.name}, ${hints.get(pack.id)!.tree}` : pack.name} aria-label={`Open ${packageName(pack)}${hints.has(pack.id) ? `, ${hints.get(pack.id)!.tree}` : ''} for ${scope === 'all' ? 'all agents' : scope === 'codex' ? 'Codex' : 'Claude Code'} in ${entry.name}`} aria-current={selected && libraryId === pack.id ? 'page' : undefined} onClick={() => onSelect(scope, entry.id, pack.id)}><FolderIcon size={14} style={{ color: libraryColor(pack) }}/><span className="tree-label-text">{hints.has(pack.id) ? <><span>{packageName(pack)}</span><span className="tree-disambiguation">{hints.get(pack.id)!.tree}</span></> : packageName(pack)}</span><small>{new Set(skillFiles(pack).filter(item => skillInView(item, entry.id, '', scope)).map(item => item.name)).size}</small></button></div></li>)}</ul>}
       </li>;
     })}
   </ul>;

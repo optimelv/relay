@@ -146,7 +146,8 @@ export function textMatches(text: string, query: string) {
   const terms: string[] = searchText(query).match(/[\p{L}\p{N}]+/gu) || [];
   if (!terms.length) return !query.trim();
   // Complete multiword queries refer to words, not unrelated prefixes such as frame/framework.
-  return terms.length === 1 ? words.some(word => word.startsWith(terms[0])) : terms.every(term => words.includes(term));
+  return terms.length === 1 ? words.some(word => word.startsWith(terms[0])) : terms.every(term =>
+    words.includes(term) || (/^[a-z]{4,}$/.test(term) && words.includes(term + 's')));
 }
 
 export function matchingSkills(pack: PackageRecord, query: string) {

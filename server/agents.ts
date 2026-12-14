@@ -1,13 +1,14 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { lstat, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { parseFrontmatter } from '../vendor/frontmatter.js';
 import type { AgentId, AgentStatus, Installation, NativeMarketplace, SkillMode } from '../src/shared/types.js';
 import type { AgentEnvironment, AgentInventory, AgentsAdapter, ModeChange } from './agent-contract.js';
 import { assertSafeRoot } from './files.js';
 import { codexAccountContext, codexCredentialStorage, parseCodexInstalled } from './codex-installed.js';
+import { nativeSkillLocations } from './install-source.js';
 import { nativeAgentRoot } from './native-roots.js';
 
 const OUTPUT_LIMIT = 2_000_000;
@@ -106,7 +107,13 @@ async function writableJson(path: string): Promise<Record<string, unknown>> {
   try {
     const parsed: unknown = JSON.parse(await readFile(path, 'utf8'));
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('settings root is not an object');
-    return parsed as Record<string, unknown>;
+    const settings = parsed as Record<string, unknown>;
+    if (settings.skillOverrides !== undefined) {
+      const overrides = settings.skillOverrides;
+      if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides) ||
+          Object.values(overrides).some(value => valueMode(value) !== value)) throw new Error('Invalid skill overrides');
+    }
+    return settings;
   } catch (error: unknown) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
     throw new Error(`Refusing to overwrite unreadable Claude settings at ${path}`);
@@ -151,12 +158,14 @@ async function skillAt(agent: 'codex' | 'claude', path: string, scope: Installat
   } catch (error) { unreadableSkillPath(reads, path, error); return undefined; }
 }
 
+const relayStage = /^\.relay-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+
 async function scanSkillRoot(agent: 'codex' | 'claude', root: string, scope: Installation['scope'], projectPath: string | undefined = undefined, overrides: Record<string, unknown> = {}, extras: Partial<Installation> = {}, identityContext = '', safeRoot: string | undefined, reads: InventoryReads): Promise<Installation[]> {
   try {
     if (safeRoot) await assertSafeRoot(root, safeRoot);
     const entries = await readdir(root, { withFileTypes: true });
     if (safeRoot && entries.length > 2000) throw new Error('Plugin skill directory exceeds inventory limits');
-    const collected = await Promise.all(entries.filter((entry) => (entry.isDirectory() || entry.isSymbolicLink()) && !existsSync(join(root, entry.name, '.claude-plugin', 'plugin.json'))).map(async (entry) => {
+    const collected = await Promise.all(entries.filter((entry) => !relayStage.test(entry.name) && (entry.isDirectory() || entry.isSymbolicLink()) && !existsSync(join(root, entry.name, '.claude-plugin', 'plugin.json'))).map(async (entry) => {
       const path = join(root, entry.name, 'SKILL.md');
       if (safeRoot) {
         try {
@@ -169,6 +178,28 @@ async function scanSkillRoot(agent: 'codex' | 'claude', root: string, scope: Ins
       return item;
     }));
     return collected.filter((item): item is Installation => Boolean(item));
+  } catch (error) { unreadableSkillPath(reads, root, error); return []; }
+}
+
+async function scanPluginSkills(agent: 'codex' | 'claude', root: string, scope: Installation['scope'], projectPath: string | undefined,
+  extras: Partial<Installation>, identity: string, safeRoot: string | undefined, reads: InventoryReads) {
+  try {
+    await assertSafeRoot(root, safeRoot || root);
+    const locations = await nativeSkillLocations(root, extras.pluginId!, agent);
+    const found = new Map<string, Installation>();
+    for (const dir of locations) {
+      const path = join(dir, 'SKILL.md');
+      await assertSafeRoot(path, root);
+      const info = await lstat(path).catch(error => { if (error.code !== 'ENOENT') throw error; });
+      if (info) {
+        if (!info.isFile() || info.size > OUTPUT_LIMIT) continue;
+        const item = await skillAt(agent, path, scope, projectPath, {}, extras, identity, reads);
+        if (item) found.set(item.id, item);
+      } else {
+        for (const item of await scanSkillRoot(agent, dir, scope, projectPath, {}, extras, identity, root, reads)) found.set(item.id, item);
+      }
+    }
+    return [...found.values()];
   } catch (error) { unreadableSkillPath(reads, root, error); return []; }
 }
 
@@ -308,6 +339,7 @@ function codexInstallations(response: unknown): Installation[] {
     if (!entry || typeof entry !== 'object' || !Array.isArray((entry as { skills?: unknown }).skills)) return [];
     return (entry as { skills: Array<Record<string, unknown>> }).skills.flatMap((skill) => {
       if (!skill || typeof skill.name !== 'string' || typeof skill.path !== 'string' || !isAbsolute(skill.path) || typeof skill.enabled !== 'boolean') return [];
+      if (relayStage.test(basename(dirname(skill.path)))) return [];
       const scope = skill.scope === 'repo' ? 'project' : skill.scope === 'system' || skill.scope === 'admin' ? 'managed' : 'user';
       return [{ id: idFor('codex', skill.path), agent: 'codex' as const, name: skill.name, description: typeof skill.description === 'string' ? skill.description : '', path: skill.path, scope, enabled: Boolean(skill.enabled), pluginId: typeof skill.pluginId === 'string' ? skill.pluginId : undefined, readOnlyReason: scope === 'managed' ? 'Managed by Codex' : typeof skill.pluginId === 'string' ? 'Plugin skills are managed by Codex.' : undefined }];
     });
@@ -347,19 +379,25 @@ async function codexPlugins(command: string, runner: Runner, root: string, cwd?:
 }
 
 async function claudeInstallations(claudeRoot: string, projectPath: string | undefined, plugins: ClaudePlugin[], reads: InventoryReads): Promise<Installation[]> {
-  const personalSettings = await jsonFile(join(claudeRoot, 'settings.json'));
-  const projectSettings = projectPath ? await jsonFile(join(projectPath, '.claude', 'settings.json')) : {};
-  const localSettings = projectPath ? await jsonFile(join(projectPath, '.claude', 'settings.local.json')) : {};
-  const effectiveOverrides = {
-    ...(personalSettings.skillOverrides && typeof personalSettings.skillOverrides === 'object' ? personalSettings.skillOverrides as Record<string, unknown> : {}),
-    ...(projectSettings.skillOverrides && typeof projectSettings.skillOverrides === 'object' ? projectSettings.skillOverrides as Record<string, unknown> : {}),
-    ...(localSettings.skillOverrides && typeof localSettings.skillOverrides === 'object' ? localSettings.skillOverrides as Record<string, unknown> : {}),
-  };
+  let unknown = false;
+  const effectiveOverrides: Record<string, unknown> = Object.create(null);
+  const paths = [join(claudeRoot, 'settings.json')];
+  if (projectPath) paths.push(join(projectPath, '.claude', 'settings.json'), join(projectPath, '.claude', 'settings.local.json'));
+  for (const path of paths) {
+    try {
+      const { skillOverrides } = await writableJson(path);
+      if (skillOverrides !== undefined) Object.assign(effectiveOverrides, skillOverrides);
+    } catch {
+      unknown = true;
+      reads.warnings.push(`Could not read Claude settings at ${path}. Check the file and refresh.`);
+    }
+  }
+  const availability = unknown ? { enabled: null, mode: undefined } : {};
   const skillDir = join(claudeRoot, 'skills');
   const projectSkillDir = projectPath ? join(projectPath, '.claude', 'skills') : undefined;
   const standalone = [
-    ...(await scanSkillRoot('claude', skillDir, 'user', undefined, effectiveOverrides, {}, '', undefined, reads)),
-    ...(projectSkillDir ? await scanSkillRoot('claude', projectSkillDir, 'project', projectPath, effectiveOverrides, {}, '', undefined, reads) : []),
+    ...(await scanSkillRoot('claude', skillDir, 'user', undefined, effectiveOverrides, availability, '', undefined, reads)),
+    ...(projectSkillDir ? await scanSkillRoot('claude', projectSkillDir, 'project', projectPath, effectiveOverrides, availability, '', undefined, reads) : []),
   ];
   const pluginSkills: Installation[] = [];
   for (const plugin of plugins) {
@@ -368,7 +406,7 @@ async function claudeInstallations(claudeRoot: string, projectPath: string | und
     const writableScope = pluginScope === 'user' || pluginScope === 'project' || pluginScope === 'local';
     const scope = pluginScope === 'user' ? 'plugin' : 'project';
     const mode = plugin.enabled === false ? 'off' : 'on';
-    const skills = await scanSkillRoot('claude', join(plugin.installPath, 'skills'), scope, scope === 'project' ? projectPath : undefined, {}, { pluginId: plugin.id, pluginScope: writableScope ? pluginScope : undefined, enabled: plugin.enabled ?? null, mode, readOnlyReason: writableScope ? 'Plugin skills are controlled by the Claude plugin engine.' : `Plugin is ${pluginScope}-managed and read-only.` }, `${pluginScope}\0${projectPath || ''}`, undefined, reads);
+    const skills = await scanPluginSkills('claude', plugin.installPath, scope, scope === 'project' ? projectPath : undefined, { pluginId: plugin.id, pluginScope: writableScope ? pluginScope : undefined, enabled: plugin.enabled ?? null, mode, readOnlyReason: writableScope ? 'Plugin skills are controlled by the Claude plugin engine.' : `Plugin is ${pluginScope}-managed and read-only.` }, `${pluginScope}\0${projectPath || ''}`, undefined, reads);
     pluginSkills.push(...skills);
   }
   return [...standalone, ...pluginSkills];
@@ -455,8 +493,9 @@ export function createAgentsAdapter(environment: InternalEnvironment): AgentsAda
         { id: 'claude', name: 'Claude Code', available: Boolean(claudeVersion), version: claudeVersion, error: claudeVersion ? undefined : 'CLI not available.' },
       ];
       const nativeCodexSkills = codexInstallations(codexResult?.skills);
+      for (const skill of nativeCodexSkills) if (skill.scope === 'project') skill.projectPath = projectPath;
       const nativeCodexIds = new Set(nativeCodexSkills.map(item => item.id));
-      const codexDiskSkills = (await Promise.all(configuredPlugins.map(plugin => scanSkillRoot('codex', join(plugin.path, 'skills'), 'user', undefined, {}, { pluginId: plugin.pluginId, enabled: plugin.enabled, mode: plugin.enabled ? 'on' : 'off', readOnlyReason: 'Plugin skills are managed by Codex.' }, '', codexRoot, reads)))).flat();
+      const codexDiskSkills = (await Promise.all(configuredPlugins.map(plugin => scanPluginSkills('codex', plugin.path, 'user', undefined, { pluginId: plugin.pluginId, enabled: plugin.enabled, mode: plugin.enabled ? 'on' : 'off', readOnlyReason: 'Plugin skills are managed by Codex.' }, '', codexRoot, reads)))).flat();
       const accountDiskSkills = accountPlugins.accountConfirmed ? (await Promise.all(accountPlugins.installations.map(plugin => accountCachedSkills(plugin, codexRoot, reads)))).flat().filter(skill => !nativeCodexIds.has(skill.id)) : [];
       if (accountDiskSkills.length) warnings.push('Some installed Codex account plugin files were verified locally, but native skill visibility could not be confirmed. Their per-skill enabled state is unknown.');
       const installations = [...new Map([

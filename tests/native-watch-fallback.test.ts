@@ -109,3 +109,34 @@ test('quiet fallback backs off to five seconds and actual changes or native even
     assert.equal(reads, previous + 1, 'native event pulls a pending five-second poll forward');
   } finally { watcher.close(); context.mock.timers.reset(); context.mock.restoreAll(); syncBuiltinESMExports(); await rm(base, { recursive: true, force: true }); }
 });
+
+test('registration reconciles a second root and an immediate file edit when macOS coalesces events', async context => {
+  const base = await mkdtemp(join(tmpdir(), 'relay-watch-rebind-'));
+  const home = join(base, 'home');
+  const codexHome = join(base, 'one');
+  const claudeConfigDir = join(base, 'two');
+  await mkdir(home);
+  let onParent: ((event: string, file: string) => void) | undefined;
+  context.mock.method(fs, 'watch', (path: string, _options: object, listener: typeof onParent) => {
+    if (path === base) onParent = listener;
+    return Object.assign(new EventEmitter(), { close() {} }) as FSWatcher;
+  });
+  syncBuiltinESMExports();
+  let changes = 0;
+  const watcher = watchNativeSkills({ home, codexHome, claudeConfigDir }, () => changes++);
+  try {
+    await delay(450);
+    await write(join(codexHome, 'skills/first/SKILL.md'));
+    assert.ok(onParent);
+    onParent('rename', 'one');
+    await until(() => changes === 1);
+    // No OS events arrive for either of these changes.
+    const file = join(claudeConfigDir, 'skills/second/SKILL.md');
+    await write(file, 'one');
+    await until(() => changes === 2);
+    await write(file, 'two');
+    await until(() => changes === 3);
+    await delay(650);
+    assert.equal(changes, 3);
+  } finally { watcher.close(); context.mock.restoreAll(); syncBuiltinESMExports(); await rm(base, { recursive: true, force: true }); }
+});

@@ -9,7 +9,7 @@ import { fingerprint, gitTreeHash } from '../server/files.js';
 import type { AgentsAdapter } from '../server/agent-contract.js';
 import type { Installation, SkillSource } from '../src/shared/types.js';
 
-async function fixture(agent: 'codex' | 'claude') {
+async function fixture(agent: 'codex' | 'claude', defaultBranch = false) {
   const base = await mkdtemp(join(tmpdir(), 'relay-adopt-'));
   const home = join(base, 'home'), dataDir = join(base, 'data');
   const target = join(home, agent === 'codex' ? '.agents' : '.claude', 'skills', 'unfamiliar');
@@ -23,7 +23,7 @@ async function fixture(agent: 'codex' | 'claude') {
   const agents: AgentsAdapter = { inventory: async () => ({ agents: [], installations: [{ ...item }], warnings: [] }), modeTarget: () => ({ scopeLabel: '', warnings: [] }), setMode: async () => undefined };
   const sourceFetcher = async (_input: string | SkillSource) => {
     const root = await mkdtemp(join(base, 'staging-')); await cp(upstream, root, { recursive: true });
-    return { root, repository: 'https://github.com/new-owner/unfamiliar-suite', subpath: typeof _input === 'string' ? 'nested' : _input.subpath, revision: 'b'.repeat(40), trackingRef: 'main', cleanup: () => rm(root, { recursive: true, force: true }) };
+    return { root, repository: 'https://github.com/new-owner/unfamiliar-suite', subpath: typeof _input === 'string' ? 'nested' : _input.subpath, revision: 'b'.repeat(40), trackingRef: defaultBranch ? undefined : 'main', cleanup: () => rm(root, { recursive: true, force: true }) };
   };
   const hub = await createHub({ home, dataDir, agents, sourceFetcher });
   return { hub, base, home, dataDir, item, target, upstream, lock };
@@ -157,5 +157,37 @@ test('Git-origin adoption verifies all bundled files at the origin commit', asyn
     await assert.rejects(f.hub.previewAction({ installationId: f.item.id, action: 'adopt' }), /differ from the Git origin/);
     await rm(join(f.target, 'local-helper.txt'));
     assert.equal(await fingerprint(f.target), before);
+  } finally { await f.hub.dispose(); await rm(f.base, { recursive: true, force: true }); }
+});
+
+test('an older exact GitHub commit can be linked without replacing files or pinning future checks to it', async () => {
+  const f = await fixture('codex');
+  try {
+    await rm(f.lock);
+    const original = await fingerprint(f.target);
+    await assert.rejects(f.hub.previewAction({ installationId: f.item.id, action: 'adopt' }), /source is unknown/);
+    const plan = await f.hub.previewAction({ installationId: f.item.id, action: 'adopt', sourceUrl: 'https://github.com/new-owner/unfamiliar-suite/tree/' + 'a'.repeat(40) + '/nested' });
+    assert.equal(plan.canApply, true);
+    await writeFile(join(f.target, 'notes.txt'), 'an edit after review');
+    await assert.rejects(f.hub.applyPlan(plan.id), /files changed after review/i);
+    await rm(join(f.target, 'notes.txt'));
+    await f.hub.applyPlan(plan.id);
+    assert.equal(await fingerprint(f.target), original);
+    await writeFile(join(f.upstream, 'nested', 'new.txt'), 'released');
+    assert.equal((await f.hub.checkUpdates()).packages[0].installations[0].updateState, 'available');
+  } finally { await f.hub.dispose(); await rm(f.base, { recursive: true, force: true }); }
+});
+
+for (const defaultBranch of [true, false]) test(`checking upstream still allows Undo for ${defaultBranch ? 'the default branch' : 'an explicit branch'}`, async () => {
+  const f = await fixture('codex', defaultBranch);
+  try {
+    const plan = await f.hub.previewAction({ installationId: f.item.id, action: 'adopt' });
+    const result = await f.hub.applyPlan(plan.id);
+    const original = await fingerprint(f.target);
+    await writeFile(join(f.upstream, 'nested', 'new.md'), 'new upstream content');
+    assert.equal((await f.hub.checkUpdates()).packages[0].updateState, 'available');
+    const undone = await f.hub.undo(result.undoId!);
+    assert.equal(undone.snapshot.packages[0].installations[0].source, undefined);
+    assert.equal(await fingerprint(f.target), original);
   } finally { await f.hub.dispose(); await rm(f.base, { recursive: true, force: true }); }
 });

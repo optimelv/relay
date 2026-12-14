@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="704" height="190" viewBox="0 0 704 190" fill="none">
+  <defs>
+    <!-- Soft side lighting on the back of each folder, rim, papers and front lip. -->
+    <linearGradient id="spine" x2=".8" y2="1">
+      <stop stop-color="white" stop-opacity=".25"/><stop offset=".32" stop-color="#081326" stop-opacity=".23"/>
+      <stop offset="1" stop-color="#070b15" stop-opacity=".68"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" x2=".95" y1="0" y2=".37">
+      <stop stop-color="white" stop-opacity=".31"/><stop offset=".32" stop-color="white" stop-opacity=".09"/>
+      <stop offset=".8" stop-color="#041027" stop-opacity=".07"/><stop offset="1" stop-color="#06132c" stop-opacity=".2"/>
+    </linearGradient>
+    <linearGradient id="light" x1="0" x2=".06" y2="1">
+      <stop stop-color="#fff" stop-opacity=".26"/><stop offset=".025" stop-color="#fffcfc" stop-opacity=".08"/>
+      <stop offset=".15" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#09112c" stop-opacity=".45"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" x2=".7" y1="0" y2=".38">
+      <stop stop-color="white" stop-opacity=".65"/><stop offset="1" stop-color="white" stop-opacity=".12"/>
+    </linearGradient>
+    <linearGradient id="sheet" x1="0" x2=".09" y2="1">
+      <stop stop-color="#fffef9"/><stop offset=".08" stop-color="#e4e5e9"/><stop offset=".37" stop-color="#a0a4b0"/>
+    </linearGradient>
+    <filter id="shade" x="-.4" y="-.45" width="1.8" height="2">
+      <feDropShadow dx="3" dy="6" stdDeviation="9" flood-color="#02040f" flood-opacity=".5"/>
+    </filter>
+    <filter id="paper-shadow" x="-.1" y="-.3" width="1.2" height="1.6">
+      <feDropShadow dx="0" dy="-1" stdDeviation="1.5" flood-color="#111525" flood-opacity=".21"/>
+    </filter>
+    <path id="tab" d="M4 16Q4 2 18 2H73C86 2 87 16 100 16H220Q234 16 234 30V156H4Z"/>
+    <rect id="lip" x="0" y="48" width="238" height="133" rx="13"/>
+    <path id="letter" fill-rule="evenodd" d="M106 78h14a10.5 10.5 0 0 1 5 19.7l8 11.3h-10l-6-10h-3v10h-8zm8 7v7h6a3.5 3.5 0 0 0 0-7z"/>
+    <g id="folder">
+      <use xlink:href="#tab" fill="currentColor"/>
+      <use xlink:href="#tab" fill="url(#spine)" stroke="url(#rim)" stroke-width="1.2"/>
+      <g filter="url(#paper-shadow)">
+        <rect x="30" y="18" width="196" height="105" rx="6" transform="rotate(4 126 18)" fill="#b9bbc6" stroke="#dedfe5"/>
+        <rect x="15" y="24" width="201" height="105" rx="6" transform="rotate(-5 108 24)" fill="#d2d3d9" stroke="#e9e9ee"/>
+      </g>
+      <g transform="rotate(-2 142 30)" filter="url(#paper-shadow)">
+        <rect x="9" y="27" width="217" height="85" rx="6" fill="url(#sheet)" stroke="#fff" stroke-opacity=".7"/>
+        <path d="M21 36h38m-38 4h27" stroke="#90939b" stroke-width="1.35" opacity=".58"/>
+      </g>
+      <g filter="url(#paper-shadow)">
+        <use xlink:href="#lip" fill="currentColor"/>
+        <use xlink:href="#lip" fill="url(#shine)"/>
+        <use xlink:href="#lip" fill="url(#light)" stroke="url(#rim)" stroke-width="1.5"/>
+      </g>
+      <path d="M14 50H225" stroke="#fff" stroke-opacity=".19"/>
+      <path d="M19 140h46m-46 5h46" stroke="#fff" stroke-opacity=".5"/>
+    </g>
+  </defs>
+  <g filter="url(#shade)" transform="translate(-110 55) rotate(-17 119 92)" color="#cc7851"><use xlink:href="#folder"/></g>
+  <g filter="url(#shade)" transform="translate(568 59) rotate(17 119 92)" color="#c66284"><use xlink:href="#folder"/></g>
+  <g filter="url(#shade)" transform="translate(65 44) rotate(-10 119 90)" color="#248c7c"><use xlink:href="#folder"/></g>
+  <g filter="url(#shade)" transform="translate(401 40) rotate(10 119 90)" color="#8062be"><use xlink:href="#folder"/></g>
+  <g filter="url(#shade)" transform="translate(223 18) rotate(-4 119 90) scale(1.09)" color="#406bd8">
+    <use xlink:href="#folder"/>
+    <use xlink:href="#letter" y=".9" fill="#dae4ff" opacity=".47"/>
+    <use xlink:href="#letter" fill="#192d63" opacity=".67"/>
+  </g>
+</svg>

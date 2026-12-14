@@ -1,7 +1,14 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import type { QuickSearchApi } from '../src/shared/quick-search.js';
 import type { RelayApi } from '../src/shared/types.js';
 const invoke = (method: string, ...args: unknown[]) => ipcRenderer.invoke(`relay:${method}`, ...args);
 const api: RelayApi = {
+  searchShortcut: () => invoke('searchShortcut'),
+  setSearchShortcut: value => invoke('setSearchShortcut', value),
+  takeSearchTarget: () => invoke('takeSearchTarget'),
+  onSearchTarget: callback => { const listener = () => callback(); ipcRenderer.on('relay:quick-target', listener); return () => { ipcRenderer.removeListener('relay:quick-target', listener); }; },
+  initialSnapshot: () => invoke('initialSnapshot'),
+  showRecovery: id => invoke('showRecovery', id),
   agentSetupStatus: () => invoke('agentSetupStatus'),
   applyAgentSetup: (id, action) => invoke('applyAgentSetup', id, action),
   searchSkills: input => invoke('searchSkills', input),
@@ -24,4 +31,19 @@ const api: RelayApi = {
   configureUpdates: input => invoke('configureUpdates', input),
   runAutomaticUpdates: () => invoke('runAutomaticUpdates'),
 };
-contextBridge.exposeInMainWorld('relay', Object.freeze(api));
+if (process.argv.includes('--relay-quick-search')) {
+  const panel: QuickSearchApi = {
+    onShow: callback => {
+      const listener = () => callback();
+      ipcRenderer.on('relay:quick-show', listener);
+      return () => { ipcRenderer.removeListener('relay:quick-show', listener); };
+    },
+    list: () => invoke('quick', { action: 'list' }),
+    fit: rows => { void invoke('quick', { action: 'fit', rows }).catch(() => {}); },
+    dismiss: () => { void invoke('quick', { action: 'dismiss' }).catch(() => {}); },
+    select: (action, id) => invoke('quick', { action, id }),
+  };
+  contextBridge.exposeInMainWorld('quickSearch', Object.freeze(panel));
+} else {
+  contextBridge.exposeInMainWorld('relay', Object.freeze(api));
+}

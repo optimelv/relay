@@ -42,6 +42,7 @@ function baseline(binding: Binding) {
 /** Observe native files without writing them or recursively watching a whole project. */
 export function watchNativeSkills(options: Options, onChanged: () => void): { setProjects(paths: string[]): void; close(): void } {
   const bindings = new Map<string, Binding>();
+  const registering = new Set<Binding>();
   let projects: string[] = []; let closed = false; let polling = false; let pollDelay = 1000; let activity = 0; let shape = ''; let timer: ReturnType<typeof setTimeout> | undefined; let poll: ReturnType<typeof setTimeout> | undefined; let check: ReturnType<typeof setTimeout> | undefined;
   const codex = options.codexHome || join(options.home, '.codex'); const claude = options.claudeConfigDir || join(options.home, '.claude');
   const userTargets: Target[] = [
@@ -150,10 +151,10 @@ export function watchNativeSkills(options: Options, onChanged: () => void): { se
       if (desired.get(key)?.inode === binding.inode) {
         const next = desired.get(key)!;
         binding.names = next.names; binding.ignoreUsage = next.ignoreUsage;
-        if (JSON.stringify(binding.targets) !== JSON.stringify(next.targets)) { binding.targets = next.targets; baseline(binding); }
+        if (JSON.stringify(binding.targets) !== JSON.stringify(next.targets)) { binding.targets = next.targets; baseline(binding); registering.add(binding); }
         desired.delete(key);
       }
-      else { binding.watcher?.close(); bindings.delete(key); }
+      else { registering.delete(binding); binding.watcher?.close(); bindings.delete(key); }
     }
     for (const [key, binding] of desired) {
       baseline(binding);
@@ -172,23 +173,49 @@ export function watchNativeSkills(options: Options, onChanged: () => void): { se
         });
       } catch { /* The metadata baseline covers registration failures too. */ }
       bindings.set(key, binding);
+      if (binding.watcher) registering.add(binding);
     }
     pollFailed();
+    if (shapeChanged || registering.size) checkRegistration();
     return shapeChanged;
   }
   function checkRegistration() {
     if (check) clearTimeout(check);
-    // macOS can miss a missing-root creation while its native watch is registering.
-    check = setTimeout(() => { check = undefined; if (refresh()) changed(); }, 300);
+    // macOS may coalesce the next filesystem event while a watch moves from
+    // a parent directory to a newly created root. Reconcile only the new
+    // bindings once, including edits that leave the directory shape unchanged.
+    check = setTimeout(async () => {
+      check = undefined;
+      const pending = [...registering];
+      registering.clear();
+      if (closed || timer) return; // A debounced refresh will already read the latest inventory.
+      const before = activity;
+      for (const binding of pending) {
+        if (!binding.watcher) continue;
+        const scan = fingerprint(binding);
+        let result = scan.next();
+        while (!result.done) {
+          await new Promise<void>(resolve => setImmediate(resolve));
+          if (closed || before !== activity || check) return;
+          result = scan.next();
+        }
+        if (result.value !== undefined && result.value !== binding.snapshot) {
+          changed();
+          return;
+        }
+      }
+      // An intermediate folder may now exist even if the target is still missing.
+      if (refresh()) changed();
+    }, 300);
   }
-  refresh(); checkRegistration();
+  refresh();
   return {
     setProjects(paths) {
       if (closed) return;
       const next = [...new Set(paths.map(path => resolve(path)))].sort();
       if (next.length === projects.length && next.every((path, index) => path === projects[index])) return;
-      projects = next; refresh(); checkRegistration();
+      projects = next; refresh();
     },
-    close() { closed = true; if (timer) clearTimeout(timer); if (poll) clearTimeout(poll); if (check) clearTimeout(check); for (const binding of bindings.values()) binding.watcher?.close(); bindings.clear(); },
+    close() { closed = true; registering.clear(); if (timer) clearTimeout(timer); if (poll) clearTimeout(poll); if (check) clearTimeout(check); for (const binding of bindings.values()) binding.watcher?.close(); bindings.clear(); },
   };
 }

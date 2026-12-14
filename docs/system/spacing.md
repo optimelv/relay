@@ -19,7 +19,7 @@ Relay uses space to separate groups before adding borders or explanatory text. T
 
 ## Page toolbar
 
-The filter/action row below a page header is a distinct group. It uses the same recipe in Skills, topic/library views and the Updates check row:
+The filter/action row below a page header is a distinct group. Skills and topic views use this recipe:
 
 | Semantic token | Value | Measured from |
 | --- | --- | --- |
@@ -30,10 +30,12 @@ The filter/action row below a page header is a distinct group. It uses the same 
 
 The toolbar owns these outer insets. Do not add `margin-top` to its individual buttons or overwrite its padding per screen. Keep related controls aligned at their center; let long rows wrap using the same gap. Preserve each control's existing height and radius.
 
-The next content region owns its own internal padding, such as space around folder hit areas. Do not add another toolbar margin there. Reading views without a filter row do not reserve an empty toolbar. Skeleton placeholder geometry can differ from interactive controls, while keeping the same page alignment.
+The next content region owns its own internal padding, such as space around folder hit areas. Do not add another toolbar margin there. Reading views without a filter row do not reserve an empty toolbar. The header title, filters, lists and scan footer share the workspace inset. Check updates is the primary action in the Updates header. Search takes a second row only when the workspace is too narrow. The header and footer sit outside the scrolling content. In nested library views, Back sits above the title on the same content edge. Skeleton placeholder geometry can differ from interactive controls, while keeping the same page alignment.
 
 For new groups, leave at least twice the within-group gap between unrelated groups. Prefer shared alignment edges and logical `padding-inline`/`margin-block` properties over per-element offsets. Use a smaller screen-specific gap only after verifying a real fit problem.
 
 ## Preview and verification
 
 The Spacing section at `?view=design-system` uses the real `.filters`, Select and Button recipes with a header divider and folder content. It is a local preview without agent calls. Check the production Skills/topic view, All libraries and Updates after changing the tokens; measure the gap from the actual divider to the first control, and verify wrapped rows and keyboard focus at a compact width.
+
+The agent footer reserves a shared column for Update and Repair. Wide rows right-align versions with an 8px gap to the button. In narrow sidebars, the version sits under the agent name so the action stays visible.

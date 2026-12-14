@@ -10,7 +10,7 @@ import { build } from 'esbuild';
 import { createHub } from '../server/hub.js';
 
 const modules: Record<string, string> = {
-  electron: 'export const { app, BrowserWindow, clipboard, dialog, ipcMain, shell } = globalThis.fixture;',
+  electron: 'export const { app, BrowserWindow, clipboard, dialog, ipcMain, shell, globalShortcut, screen } = globalThis.fixture;',
   './hub.js': 'export const createHub = async options => { globalThis.fixture.derivedChanged = options.onLibraryChanged; return globalThis.fixture.hub; };',
   './native-watch.js': 'export const watchNativeSkills = (_options, changed) => { globalThis.fixture.nativeChanged = changed; return { setProjects() {}, close() {} }; };',
   './service.js': 'export const startService = async (_path, _run, changed) => { globalThis.fixture.serviceChanged = changed; return { stop() {}, dispose: async () => {} }; };',
