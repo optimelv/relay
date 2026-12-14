@@ -11,7 +11,7 @@
 
 See what’s installed in **Codex** and **Claude Code**. Search by task, switch projects, and review updates in one Mac app. Your skills stay in the folders your agents already use.
 
-**[Watch One Place (37s)](#one-place)** &nbsp;&nbsp; [Download for Apple silicon](https://github.com/optimelv/relay/releases/download/v0.1.0/Relay-0.1.0-macos-arm64.dmg) &nbsp;&nbsp; [Install](#run-on-your-mac) &nbsp;&nbsp; [Connect your agent](./docs/guide.md#agent-setup) &nbsp;&nbsp; [Read the guide](./docs/guide.md)
+**[Watch One Place (37s)](#one-place)** &nbsp;&nbsp; [Install on Mac](#run-on-your-mac) &nbsp;&nbsp; [Connect your agent](./docs/guide.md#agent-setup) &nbsp;&nbsp; [Read the guide](./docs/guide.md)
 
 <p>
 <picture>
@@ -58,17 +58,31 @@ https://github.com/user-attachments/assets/99571158-7ce8-440a-998d-65771feb0a1d
 
 Apple silicon, macOS 13 or later. Browse local skills without a Relay account or an agent sign-in.
 
-**[Download the DMG](https://github.com/optimelv/relay/releases/download/v0.1.0/Relay-0.1.0-macos-arm64.dmg)** &nbsp;&nbsp; [Install with your agent](./INSTALL.md#ask-your-agent) &nbsp;&nbsp; [NPX](./INSTALL.md#npx) &nbsp;&nbsp; [Homebrew](./INSTALL.md#homebrew) &nbsp;&nbsp; [Build from source](./docs/guide.md#build-from-source)
+**Build with Homebrew** using Apple’s Command Line Tools. Homebrew installs Node.js 24 for you.
+
+```sh
+brew install optimelv/tap/relay-installer && relay-installer install
+```
+
+[Use NPX](./INSTALL.md#npx) &nbsp;&nbsp; [Install with your agent](./INSTALL.md#ask-your-agent) &nbsp;&nbsp; [Update or uninstall](./INSTALL.md#homebrew) &nbsp;&nbsp; [Build from source](./docs/guide.md#build-from-source)
+
+<details>
+<summary>Copy a prompt for your agent</summary>
 
 ```text
 Install Relay from https://github.com/optimelv/relay using INSTALL.md.
-Build it locally, verify it and open it. Keep my skills and settings intact.
+Check for an existing copy first. Build locally, verify the app and open it.
+Keep my skills, settings and macOS security controls unchanged.
 ```
 
-<details>
-<summary>Installing the DMG and opening Relay for the first time</summary>
+</details>
 
-**Installing a DMG from [Releases](https://github.com/optimelv/relay/releases)?** Apple hasn’t notarized this build. [Verify the download](./docs/guide.md#verify-the-download) and continue only if you trust it. Stop if macOS reports damage or malware.
+**[Download the DMG](https://github.com/optimelv/relay/releases/download/v0.1.0/Relay-0.1.0-macos-arm64.dmg)** if you prefer Finder. Apple hasn’t notarized the DMG or Homebrew Cask build, so macOS may block the first launch.
+
+<details>
+<summary>Install the DMG and open Relay for the first time</summary>
+
+[Verify the download](./docs/guide.md#verify-the-download) and continue only if you trust it. Stop if macOS reports damage or malware.
 
 1. Quit Relay if it’s running. Drag **Relay** to **Applications** and choose **Replace** if asked. Eject the DMG, then open Relay from **Applications**.
 2. If Apple says it can’t verify Relay, click **Done**. Go to **System Settings → Privacy & Security** and scroll to **Security**.
