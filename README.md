@@ -1,8 +1,8 @@
 <p>
-  <a href="./docs/film.md">
+  <a href="#one-place">
     <picture>
-      <source media="(max-width: 640px)" srcset="./docs/media/relay-cover-mobile.webp">
-      <img src="./docs/media/relay-cover.webp" alt="Relay — A local hub for your agent skills. Watch the 16-second launch film." width="1600">
+      <source media="(max-width: 640px)" srcset="./docs/media/relay-one-place-mobile.webp">
+      <img src="./docs/media/relay-one-place.webp" alt="Relay. Agent skills. One place. Watch the 37-second film." width="1600">
     </picture>
   </a>
 </p>
@@ -11,7 +11,7 @@
 
 Find the skills you already use in **Codex** and **Claude Code**. Browse by task, filter by agent or project, and keep the files in each agent’s own folders.
 
-**[Run on your Mac](#run-on-your-mac)** &nbsp;&nbsp; [Connect your agent](./docs/guide.md#agent-setup)
+**[Watch One Place (37s)](#one-place)** &nbsp;&nbsp; [Run on your Mac](#run-on-your-mac) &nbsp;&nbsp; [Connect your agent](./docs/guide.md#agent-setup)
 
 <p>
 <picture>
@@ -43,6 +43,12 @@ Use **Add source** to preview and install standalone skills from GitHub. You can
 </picture>
 </a>
 </p>
+
+## One Place
+
+https://github.com/user-attachments/assets/99571158-7ce8-440a-998d-65771feb0a1d
+
+The film previews the upcoming Mac build with system-wide <kbd>⌥</kbd> <kbd>R</kbd> search. [Try the example](./docs/film.md#try-the-example) &nbsp;&nbsp; [Download the film](./docs/media/relay-one-place.mp4?raw=true)
 
 ## Run on your Mac
 

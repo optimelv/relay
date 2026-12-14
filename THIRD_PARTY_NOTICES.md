@@ -497,6 +497,8 @@ SOFTWARE.
 
 ## Launch film and screenshots
 
-The launch film features *Manuela* by Eugenio Mininni under the [Mixkit Stock Music Free License](https://mixkit.co/license/#musicFree). The soundtrack is licensed for use in the film. The repository’s MIT license applies to Relay’s code.
+*One Place* features *The Greatest Comeback* by Michael Ramir C. and Mixkit sound effects 1125, 2533 and 2542. The [music](https://mixkit.co/license/#musicFree) and [sound effects](https://mixkit.co/license/#sfxFree) are licensed for use in the finished film. Relay’s MIT license covers the code.
+
+The film was produced with [Cinetic](https://github.com/Leonxlnx/cinetic), [Three.js](https://github.com/mrdoob/three.js) and Geist. The keyboard, cards and folders are original animations.
 
 The README shows [Contextual Writing](https://github.com/optimelv/contextual-writing-skill) by optimelv in a demonstration project. The installation excerpt comes from the [Skills CLI](https://github.com/vercel-labs/skills).
