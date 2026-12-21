@@ -97,4 +97,4 @@ Keep my skills, settings and macOS security controls unchanged.
 
 </details>
 
-[Apple’s guide](https://support.apple.com/en-us/102445) &nbsp;&nbsp; [MCP and CLI](./docs/guide.md#mcp-and-cli) &nbsp;&nbsp; [Privacy](./docs/guide.md#data-and-boundaries) &nbsp;&nbsp; [MIT license](./LICENSE)
+[Apple’s guide](https://support.apple.com/en-us/102445) &nbsp;&nbsp; [MCP and CLI](./docs/guide.md#mcp-and-cli) &nbsp;&nbsp; [Privacy](./docs/guide.md#data-and-boundaries) &nbsp;&nbsp; [MITNC-1.0 license](./LICENSE)
