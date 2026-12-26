@@ -38,15 +38,16 @@
 .tile-content { display: flex; flex-direction: column; align-items: center; min-width: 0; width: 100% }
 .tile-title { display: block; font-size: clamp(13px,1.32cqw,16px); line-height: 1.25; font-weight: 510; letter-spacing: -.012em; overflow-wrap: anywhere }
 .tile-count { margin-top: 5px; font-size: clamp(12px,1.15cqw,14px); color: var(--dim) }
-.folder-slot { position: relative; width: min(84%,151px); aspect-ratio: 1.35; display: block; margin-bottom: clamp(12px, 1.65cqw, 20px); perspective: 600px }
-.folder-object { display: block; position: absolute; inset: 0; --tint: var(--folder-tint-dark); transition: transform 230ms var(--ease); transform-style: preserve-3d }
+.folder-slot { position: relative; width: min(84%,151px); aspect-ratio: 1.35; display: block; margin-bottom: clamp(12px, 1.65cqw, 20px); pointer-events: none }
+/* Keep the papers in paint order in WebKit. Only the front flap needs perspective. */
+.folder-object { display: block; position: absolute; inset: 0; --tint: var(--folder-tint-dark); isolation: isolate; transition: transform 180ms var(--ease) }
 .folder-back, .folder-tab, .folder-paper, .folder-face { display: block; position: absolute; border-radius: .82cqw; border: 1px solid #ffffff36 }
 .folder-back { inset: 8% 2% 2%; background: color-mix(in srgb, var(--tint),black 26%) }
 .folder-tab { inset: 0 54% auto 2%; height: 24%; background: linear-gradient(174deg, color-mix(in srgb, var(--tint), white 28%),var(--tint)); border-bottom: 0; border-top-right-radius: 1.4cqw }
-.folder-paper { inset: 15% 8% 7%; transform-origin: center bottom; border-radius: .48cqw; background: linear-gradient(white,#d4d7de); border: 1px solid #dddde0; box-shadow: 0 -1px 2px #0003; transform: rotate(-2.2deg); transition: transform .26s var(--ease) }
+.folder-paper { inset: 15% 8% 7%; transform-origin: center bottom; border-radius: .48cqw; background: linear-gradient(white,#d4d7de); border: 1px solid #dddde0; box-shadow: 0 -1px 2px #0003; transform: rotate(-2.2deg); transition: transform 210ms var(--ease) }
 .folder-paper-back { top: 10%; transform: rotate(4deg); background: #b7bbc1 }
 .folder-paper-middle { top: 11.5%; transform: rotate(-5deg); background: #e9ebee }
-.folder-face { inset: 28% 0 0; background: linear-gradient(163deg,color-mix(in srgb,var(--tint),white 10%),color-mix(in srgb,var(--tint),black 15%)); box-shadow: inset 0 2px 1px #ffffff2e,0 1px 5px #0003; transform-origin: center bottom; transition: transform 275ms var(--ease) }
+.folder-face { inset: 28% 0 0; background: linear-gradient(163deg,color-mix(in srgb,var(--tint),white 10%),color-mix(in srgb,var(--tint),black 15%)); box-shadow: inset 0 2px 1px #ffffff2e,0 1px 5px #0003; transform-origin: center bottom; transition: transform 220ms var(--ease) }
 .folder-lines { position: absolute; left: 13%; bottom: 24%; width: 31%; height: 10%; border-block: 1px solid #ffffff50 }
 .app-foot { display: flex; align-items: center; gap: 12px; justify-content: space-between; font-size: 12.5px; color: var(--dim); border-top: 1px solid var(--rule2); padding: 13px var(--inset); font-variant-numeric: tabular-nums }
 .matches { padding-inline: 7px }
@@ -60,12 +61,14 @@
 .agent-tag.claude { color: #f3b99f; background-color: #301f19 }
 @media (hover: hover) and (pointer: fine) {
   .mac-window :is(.tile, .app-rail button, .back):hover { background-color: var(--hover); color: white }
-  .tile:hover .folder-object { transform: translateY(-4px) }
-  .tile:hover .folder-face { transform: rotateX(-25deg) }
-  .tile:hover .folder-paper { transform: translateY(-4px) rotate(-5deg) }
-  .tile:hover .folder-paper-back { transform: translateY(-10px) rotate(9deg) }
-  .tile:hover .folder-paper-middle { transform: translateY(-12px) rotate(-8deg) }
   .add-source:hover { background-color: #d3ddfa }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .tile:hover .folder-object { transform: translateY(-3%) }
+  .tile:hover .folder-face { transform: perspective(600px) rotateX(-27deg) }
+  .tile:hover .folder-paper { transform: translateY(-5%) rotate(-5deg) }
+  .tile:hover .folder-paper-back { transform: translateY(-10%) rotate(9deg) }
+  .tile:hover .folder-paper-middle { transform: translateY(-12%) rotate(-8deg) }
 }
 @container (max-width: 950px) {
   .app-rail { padding-inline: 5%; --rail-inset: 5px }

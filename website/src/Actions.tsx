@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ArrowUpRight, Check, Copy, Download, Play } from 'lucide-react';
 import { Button } from '../../src/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../src/components/ui/dialog';
@@ -60,8 +60,14 @@ export function InstallOptions() {
         const link = name === 'DMG' ? repo + '#run-on-your-mac' : repo + '/blob/main/INSTALL.md#' + name.toLowerCase();
         return <div key={name} className="method-details" inert={name !== method}>
           <p>{text}</p>
-          {command ? <div className="command" data-copy-group=""><code data-copy-text="">{command.split(' && ').map((part,i) =>
-            <span key={part}>{i > 0 && ' && '}<span className="wrap-clause">{part}</span></span>)}</code><CopyText key={String(name === method)} value={command}/></div> :
+          {command ? <div className="command" data-copy-group="">
+            <code data-copy-text="">{command.includes(' && ')
+              ? command.split(' && ').map((part, i) =>
+                <Fragment key={part}>{i > 0 && ' && '}<span className="wrap-clause">{part}</span></Fragment>)
+              : command.split(/(\/+)/).map((part, i) =>
+                <Fragment key={i}>{part}{part === '/' && <wbr/>}</Fragment>)}</code>
+            <CopyText key={String(name === method)} value={command}/>
+          </div> :
             <a href={dmg} className="download-file"><Download size={18}/>Download Relay {version}<span>.dmg</span></a>}
           <a className="text-link" href={link} target="_blank" rel="noreferrer">
             {name === 'DMG' ? 'First-open guide' : 'Installation guide'}<ArrowUpRight size={16}/>

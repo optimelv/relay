@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Plus, Folder, FolderOpen, Search, X, LayoutGrid } from 'lucide-react';
 import { FolderObject } from '../../src/components/FolderCard';
 import { AgentTags } from '../../src/components/AgentTags';
@@ -28,7 +28,7 @@ export default function Library() {
   const [query, setSearch] = useState('');
   const [returning, setReturning] = useState(false);
   const [active, setActive] = useState('');
-  const selectedFolder = useRef<HTMLButtonElement | null>(null);
+  const selectedFolder = useRef<{button: HTMLButtonElement; topic: string} | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -37,32 +37,39 @@ export default function Library() {
   const folder = groups.find(g=>g.title===active);
   const trimmed = query.trim();
   const results = (folder?.skills ?? all).filter(s=>matches(s,trimmed));
+
+  // Move focus as the new view commits. Waiting a frame drops a quick Escape in Safari.
+  useLayoutEffect(() => {
+    const source = selectedFolder.current;
+    if (!source) return;
+    if (active) {
+      const heading = titleRef.current;
+      heading?.focus({preventScroll:true});
+      if (heading && heading.getBoundingClientRect().top < 24) {
+        heading.closest('.app-toolbar')?.scrollIntoView({block:'start', behavior:'instant'});
+      }
+      return;
+    }
+    selectedFolder.current = null;
+    // A resize may have hidden the sidebar since the folder opened.
+    const back = source.button.getClientRects().length ? source.button :
+      Array.from(body.current?.querySelectorAll<HTMLButtonElement>('.tile') ?? []).find(btn=>btn.dataset.topic===source.topic);
+    back?.focus({preventScroll:true});
+    back?.scrollIntoView({block:'nearest', behavior:'instant'});
+  }, [active]);
+
   function chooseTopic(topic: string, from?: HTMLButtonElement) {
+    if (from) selectedFolder.current = {button:from, topic};
     setReturning(!topic && Boolean(active) && !matchMedia('(prefers-reduced-motion: reduce)').matches);
     setActive(topic); setSearch('');
-    if (topic) {
-      selectedFolder.current = from || null;
-      requestAnimationFrame(() => {
-        const heading = titleRef.current;
-        heading?.focus({preventScroll:true});
-        if (heading && heading.getBoundingClientRect().top < 24) {
-          heading.closest('.app-toolbar')?.scrollIntoView({block:'start', behavior:'instant'});
-        }
-      });
-    } else if (active) {
-      const previous = selectedFolder.current;
-      requestAnimationFrame(()=>{
-        const back = previous?.getClientRects().length ? previous :
-          Array.from(body.current?.querySelectorAll<HTMLButtonElement>('.tile') ?? []).find(btn=>btn.dataset.topic===active);
-        back?.focus({preventScroll:true});
-        back?.scrollIntoView({block:'nearest', behavior:'instant'});
-      });
-    }
   }
   function filterBy(value: Filter) {
     setAgent(value);
     body.current?.querySelector('.library-results')?.scrollTo(0, 0);
-    if (value !== 'all' && folder && !topics.find(t=>t.title===active)?.skills.some(s=>s.agents.includes(value))) setActive('');
+    if (value !== 'all' && folder && !topics.find(t=>t.title===active)?.skills.some(s=>s.agents.includes(value))) {
+      selectedFolder.current = null; // Keep focus on the filter when it removes the current folder.
+      setActive('');
+    }
   }
   const filters = <ChoiceGroup className="agent-filter" label="Filter by agent" values={filtersById}
     labels={labels} selected={agent} onSelect={filterBy}/>;

@@ -50,7 +50,7 @@
 .destination, .diff-actions { min-height: 42px; padding-top: 5px }
 code,.diff { font-family: 'SFMono-Regular',Consolas,'Liberation Mono',monospace }
 .destination code { overflow-wrap: anywhere }
-.diff, .destination code, .prompt-line p, .method-details:not([inert]) { animation: rise .2s var(--ease) }
+.diff, .destination code, .prompt-line p { animation: rise .2s var(--ease) }
 .diff { color: #a7abb4; font-size: clamp(13px,1.07vw,16px); padding-block: 12px; line-height: 1.85 }
 .diff ins, .diff del { display: block; text-decoration: none; margin: 2px -7px; padding: 0 7px; color: #9ceac4; background: #15291f; border-radius: 3px }
 .diff del { color: #ffa89f; background: #321c20 }
@@ -87,21 +87,26 @@ summary::-webkit-details-marker { display: none }
 .agent-story { align-items: start }
 .prompt-sample { margin-top: -8px }
 .method-options { display: grid; grid-template-columns: minmax(0,1fr); margin-top: 23px }
-.method-details { grid-area: 1 / 1; min-width: 0 }
+.method-details { grid-area: 1 / 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start }
+.method-details:not([inert]) { animation: fade-in 140ms var(--ease) }
+/* Share the description, action and guide rows across all three methods. */
+@supports (grid-template-rows: subgrid) {
+  .method-details { grid-row: 1 / span 3; grid-template-rows: subgrid }
+}
 .method-details[inert] { visibility: hidden }
 .method-details p { max-width: 34em; font-size: 16px; line-height: 1.5; color: var(--secondary); text-wrap: pretty }
-.command, .download-file { display: flex; align-items: center; justify-content: space-between; background: #14161c; border: 1px solid #333742; padding: 14px 10px 14px 18px; border-radius: 10px; margin-top: 22px; color: var(--ink); gap: 18px; min-height: 82px }
-.command code { min-width: 0; font-size: 14px; user-select: all; overflow-wrap: anywhere; line-height: 1.55 }
+.command, .download-file { display: flex; align-items: center; justify-content: space-between; background: #14161c; border: 1px solid #333742; padding: 12px 10px 12px 18px; border-radius: 10px; margin-top: 22px; color: var(--ink); gap: 18px; min-height: 82px }
+.command code { min-width: 0; font-size: 14px; user-select: all; overflow-wrap: anywhere; line-height: 1.45; text-wrap: balance }
 .copy-action { position: relative; display: grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; color: #c1c6d2; border-radius: 7px }
 .copy-action::after { content: ''; position: absolute; inset: -3px }
 .copy-action svg { grid-area: 1 / 1; transition: transform 250ms var(--ease), opacity 150ms }
 .copy-action[data-state="copied"] svg:first-child, .copy-action:not([data-state="copied"]) svg:nth-child(2) { opacity: 0; transform: scale(.35) }
 .copy-action[data-state="copied"] { color: #abe4c9 }
 .copy-action span:not(:empty) { animation: label-in .18s var(--ease); position: absolute; right: 0; bottom: 98%; white-space: nowrap; background: #2a2e38; color: white; font-size: 13px; border-radius: 6px; padding: 4px 8px; z-index: 1 }
-.download-file { font-weight: 540; padding-right: 20px; justify-content: flex-start }
+.download-file { font-weight: 540; padding-inline: 18px; justify-content: flex-start; gap: 12px; transition: background-color 140ms }
 .command .wrap-clause { display: inline-block; max-width: 100% }
 .download-file span { margin-left: auto; color: var(--muted); font-weight: 400 }
-.method-details .text-link { font-size: 15px; margin-top: 10px }
+.method-details .text-link { justify-self: start; font-size: 15px; margin-top: 12px }
 .footer { display: flex; flex-wrap: wrap; align-items: center; gap: 26px; border-top: 1px solid var(--rule); padding: 32px 0 42px; color: var(--secondary); font-size: 14px }
 .footer a { display: flex; align-items: center; min-height: 40px }
 .footer a:first-child { margin-right: auto }
@@ -154,6 +159,7 @@ summary::-webkit-details-marker { display: none }
   .repo-name,.file-name { gap: 7px }
   .command { padding-left: 13px; gap: 6px }
   .command code { font-size: 13px }
+  .download-file { padding-inline: 12px; gap: 8px; font-size: 14px }
 }
 @media (max-width: 365px) {
   .shortcut h2 { font-size: 9vw }
@@ -164,6 +170,9 @@ summary::-webkit-details-marker { display: none }
   .tiny-switch button { padding-inline: 6px; font-size: 12px }
   .prompt-switch { justify-content: space-between; gap: 9px }
   .prompt-switch button { font-size: 13px }
+  .command { padding-inline: 12px 8px; gap: 4px }
+  .command code { font-size: 12px }
+  .command .wrap-clause { display: inline }
 }
 /* Share both the copy and example rows, including when one title wraps. */
 @media (min-width: 861px) {

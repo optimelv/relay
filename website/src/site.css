@@ -63,7 +63,7 @@ img { max-width: 100%; display: block }
 }
 .current { width: 100%; height: calc(100% - 168px); position: absolute; bottom: 154px; pointer-events: none; opacity: .82; mask-image: radial-gradient(ellipse 25% 35% at 73% 53%, transparent 74%, #0002 97%, black 141%) }
 .navigation { height: 90px; display: grid; align-items: center; grid-template-columns: 1fr auto 1fr; position: relative; z-index: 3 }
-.logo, .github-link, .brand, .nav-links, .nav-links a, .main-action, .film-action, .hero-actions, .text-link, .download-file { display: inline-flex; align-items: center }
+.logo, .github-link, .brand, .nav-links, .nav-links a, .main-action, .film-action, .hero-actions, .text-link { display: inline-flex; align-items: center }
 .logo { justify-self: start }
 .brand { font-size: 30px; letter-spacing: -.052em; font-weight: 665; line-height: 1; gap: .34em; color: var(--ink); white-space: nowrap }
 .brand img { width: 1.2em; height: 1.2em; transform: translateY(-.014em) }
@@ -196,7 +196,7 @@ img { max-width: 100%; display: block }
   .current { height: 48%; bottom: 15%; width: 190%; left: -74%; opacity: .53; mask-image: radial-gradient(ellipse 31% 50% at 66% 38%, transparent 70%,black 116%) }
   .popup { padding: 29px 22px }
   .film-popup { padding: 0 }
-  .popup [data-slot="dialog-title"]:not(.sr-only) { font-size: 27px }
+  .popup [data-slot="dialog-title"]:not(.sr-only) { font-size: clamp(23px, 7.5vw, 27px); padding-right: 36px }
 }
 @media (max-width: 373px) {
   .hero-actions { gap: 14px }
@@ -219,7 +219,7 @@ img { max-width: 100%; display: block }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto }
-  button:active, .github-link:active, .main-action:hover, .tile:hover .folder-object, .tile:hover .folder-face { transform: none }
+  button:active, .github-link:active, .main-action:hover { transform: none }
   .popup:is([data-starting-style],[data-ending-style]), [data-slot="dialog-overlay"]:is([data-starting-style],[data-ending-style]) { opacity: 1; transform: none }
   *, *::before, *::after { animation: none !important; transition-duration: 0s !important; scroll-behavior: auto !important }
 }
