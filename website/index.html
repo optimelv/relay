@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#050608" />
+    <title>Relay — A local hub for your agent skills</title>
+    <meta name="description" content="Organize, install, and update skills for Codex and Claude Code on your Mac. Search by task, review changes, and undo updates. Free and open source." />
+    <link rel="canonical" href="https://optimelv.github.io/relay/" />
+    <meta property="og:url" content="https://optimelv.github.io/relay/" />
+    <meta property="og:title" content="Relay — Agent skills. One place." />
+    <meta property="og:description" content="A free, open-source Mac app for your Codex and Claude Code skills." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://raw.githubusercontent.com/optimelv/relay/main/docs/media/relay-one-place.webp" />
+    <meta property="og:image:alt" content="Relay. Agent skills. One place." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="./relay.svg" />
+    <link rel="preload" href="./geist.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./relay-folder.webp" as="image" fetchpriority="high" />
+    <link rel="stylesheet" href="./src/site.css" />
+    <noscript>
+      <style>
+        .pitch .hero-actions, #root :is(.menu-toggle,.copy-action,.chooser,.prompt-switch) { display: none }
+        .pitch .static-actions { display: flex }
+        button, .mac-window input, .scope-line select { pointer-events: none }
+      </style>
+    </noscript>
+  </head>
+  <body>
+    <div id="root"><!--relay-page--></div>
+    <script type="module" src="./src/main.tsx"></script>
+  </body>
+</html>

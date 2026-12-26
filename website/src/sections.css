@@ -1,0 +1,207 @@
+.story-row, .install, .feature-pair, .faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--split-gap); padding-block: var(--section); align-items: center }
+.words p { font-size: clamp(17px, 1.36vw, 20px); line-height: 1.54; color: var(--secondary); max-width: 24em; margin-top: 23px; text-wrap: pretty; letter-spacing: -.012em }
+.words h2, .faq h2 { margin-inline-start: -.03em }
+.text-link { gap: 7px; color: var(--blue); font-size: 16px; font-weight: 510; min-height: 42px; margin-top: 18px; border-radius: 6px }
+.text-link svg { transition: transform 210ms var(--ease) }
+.keytext { font-weight: 600; color: var(--ink); white-space: nowrap }
+.shortcut { margin-top: 12px }
+.shortcut h2 { font-size: clamp(36px,4.2vw,62px) }
+.key-surface { width: 100%; aspect-ratio: 1.62; display: grid; place-items: center; position: relative; isolation: isolate; container-type: inline-size; perspective: 1250px; border-radius: 16px }
+.key-surface::before { content: ''; position: absolute; z-index: -1; inset: -14% -4%; background: radial-gradient(ellipse 46% 49% at 54% 51%, #1d3255 0, #0d1321 52%, transparent 100%); opacity: .8 }
+.key-pair { display: flex; gap: 3cqw; transform-style: preserve-3d; transform: rotateX(27deg) rotateY(-12deg) rotateZ(-11deg); width: fit-content }
+.physical-key { display: grid; width: 36cqw; aspect-ratio: 1; position: relative; isolation: isolate; transform-style: preserve-3d; padding: 1.2cqw; border-radius: 6cqw; background: linear-gradient(106deg,#d1d1d4,#8a8b91 14%,#61616a 32%,#8d8e94 92%,#ddd); box-shadow: inset 0 1px 3px #ffffff90,0 1px 1px #000; transform: translateZ(0); transition: transform 250ms var(--ease) }
+.physical-key::before { content: ''; position: absolute; z-index: -1; bottom: -3cqw; left: 3%; right: 3%; height: 45%; background: #000a; filter: blur(2.2cqw); transform: translateZ(-40px) }
+.physical-key>span { display: grid; place-items: center; position: absolute; inset: -3.1cqw 1.5cqw 4.7cqw .15cqw; transform: translateZ(4px); border-radius: 5.3cqw; background: linear-gradient(159deg,#fff,#e3e3e4 54%,#bfc1c8); color: #24252b; box-shadow: inset 0 2px 3px #ffffffe8,inset 0 -1px 2px 1px #fff9,inset -4px -6px 12px #fff4,0 2px 4px #0003; font-size: 20cqw; font-weight: 550; line-height: 1; letter-spacing: -.065em; text-shadow: 0 2px 1px #0e2e8f }
+.physical-key svg { width: 45%; height: auto }
+.physical-key.letter { background: linear-gradient(106deg,#88aeef,#0e2f92 14%,#091e6f 31%,#173baf 92%,#6588ec); transform: translateZ(10px) }
+.physical-key.letter>span { background: linear-gradient(159deg,#749bff,#426ce6 52%,#2147be); color: #f4f6ff; box-shadow: inset 1px 2px 3px #ffffffa1,inset 0 -1px 2px 1px #97acffaa,inset -4px -6px 14px #89c4ff24,0 2px 4px #05176188 }
+.key-surface:active .physical-key, .key-surface:active .physical-key.letter { transform: translateY(2.2cqw) translateZ(-5px); transition-duration: 85ms }
+.popup.quick-popup { transform-origin: center top; top: clamp(20px, 50dvh - 244px, 29dvh); translate: -50% 0; width: min(660px,100% - 32px); padding-bottom: 15px; --rule2: var(--rule) }
+.quick-field { display: flex; gap: 12px; align-items: center; padding: 11px 14px; background: #181a20; border-radius: 9px; color: var(--secondary); border: 1px solid #444956 }
+.quick-field:focus-within { outline: 2px solid var(--focus); outline-offset: 1px }
+.quick-field input { min-width: 0; outline: none; width: 100%; color: var(--ink) }
+.quick-results { margin-top: 12px; overflow: auto; overscroll-behavior: contain; max-height: min(38dvh, 302px); min-height: 105px; scrollbar-width: thin }
+.quick-results .matches { padding-inline: 3px 8px }
+.quick-results .match { gap: 10px }
+.quick-results .agent-tags { flex-direction: column }
+.feature-pair { align-items: stretch; padding-block: 0 }
+.feature-slot { display: flex; flex-direction: column; min-width: 0 }
+.feature-slot .words { margin-bottom: clamp(25px, 2.8vw, 40px) }
+.feature-slot h2 { font-size: clamp(31px,3.05vw,47px); letter-spacing: -.042em }
+.feature-slot p { margin-top: 17px; font-size: clamp(16px,1.25vw,18px); max-width: 28em }
+.specimen { margin-top: auto; width: 100%; border-radius: 20px; min-height: clamp(318px, 30vw, 408px); display: grid; align-items: stretch; padding: clamp(24px,3.8vw,54px); overflow: clip; position: relative; isolation: isolate; box-shadow: inset 0 0 0 1px #ffffff0d }
+.source-art { background: radial-gradient(80% 130% at 20% 5%,#44619a, transparent),linear-gradient(115deg,#161e33,#222d44 76%,#405578) }
+.diff-art { background: radial-gradient(90% 150% at 107% 0%, #436e65,transparent),linear-gradient(135deg,#102323,#223b36 75%,#1a2725) }
+.feature-panel { display: flex; flex-direction: column; justify-content: space-between; background: #0b0c10; border-radius: 15px; border: 1px solid #ffffff36; box-shadow: 0 18px 34px -12px #0009, 0 2px 6px #0004; padding: clamp(17px, 1.9vw, 28px); min-width: 0; font-size: 15px; line-height: 1.5 }
+.repo-name, .file-name, .scope-line, .tiny-switch, .destination, .diff-actions, .diff-actions span, .tiny-action, .prompt-tools { display: flex; align-items: center; gap: 10px }
+.repo-name, .file-name { color: var(--secondary); min-height: 43px; padding-bottom: 18px; border-bottom: 1px solid var(--rule); letter-spacing: -.01em; overflow-wrap: anywhere }
+.repo-name svg:last-child { margin-left: auto }
+.repo-name strong, .file-name strong { font-weight: 520; color: var(--ink) }
+.scope-line { justify-content: space-between; margin-block: 6px; font-size: 14px; color: var(--secondary) }
+.select-box { position: relative }
+.select-box, .tiny-switch { width: 185px; flex-shrink: 0 }
+.select-box select { cursor: pointer; appearance: none; -webkit-appearance: none; color: var(--ink); background: var(--control); border: 1px solid #363940; border-radius: 7px; font: inherit; padding: 9px 36px 9px 12px; width: 100% }
+.select-box svg { position: absolute; right: 9px; top: 50%; translate: 0 -50%; pointer-events: none }
+.tiny-switch { background: #15171c; padding: 3px; border-radius: 8px; gap: 2px }
+.tiny-switch button { flex: 1 1 auto; padding: 7px 10px; border-radius: 6px; white-space: nowrap; font-size: 14px }
+.tiny-switch [aria-pressed=true] { color: white }
+.tiny-switch .choice-mark { background: #30333b; box-shadow: inset 0 1px #ffffff21 }
+.destination { color: var(--blue); font-size: 14px }
+.destination, .diff-actions { min-height: 42px; padding-top: 5px }
+code,.diff { font-family: 'SFMono-Regular',Consolas,'Liberation Mono',monospace }
+.destination code { overflow-wrap: anywhere }
+.diff, .destination code, .prompt-line p, .method-details:not([inert]) { animation: rise .2s var(--ease) }
+.diff { color: #a7abb4; font-size: clamp(13px,1.07vw,16px); padding-block: 12px; line-height: 1.85 }
+.diff ins, .diff del { display: block; text-decoration: none; margin: 2px -7px; padding: 0 7px; color: #9ceac4; background: #15291f; border-radius: 3px }
+.diff del { color: #ffa89f; background: #321c20 }
+.diff-actions,.prompt-tools { justify-content: space-between; font-size: 14px; color: var(--secondary) }
+
+.diff-actions svg { color: #a6dab6 }
+.tiny-action { padding: 8px 12px; background: #eeeff3; color: #0b0b0d; font-weight: 550; border-radius: 7px; justify-content: center; min-width: 104px }
+.tiny-action span { color: inherit; gap: 6px; font-size: inherit; animation: label-in .17s var(--ease) }
+.tiny-action svg { color: inherit }
+.prompt-sample { position: relative }
+.prompt-switch, .chooser { display: flex; align-items: center; gap: clamp(14px, 2.45vw, 39px); border-bottom: 1px solid #32343b }
+.prompt-switch button, .chooser button { font-size: 15px; color: var(--muted); font-weight: 470; padding: 13px 0 14px; position: relative; white-space: nowrap }
+.prompt-switch [aria-pressed=true], .chooser [aria-pressed=true] { color: var(--ink) }
+.chooser .choice-mark, .prompt-switch .choice-mark { inset: auto 0 -1px; height: 2px; border-radius: 1px; background: currentColor }
+.prompt-line { display: flex; align-items: baseline; gap: 18px; padding: 28px 0 18px; font-size: clamp(20px, 1.73vw, 26px); letter-spacing: -.03em; min-height: 138px; line-height: 1.37 }
+.prompt-text { display: grid }
+.prompt-text p { grid-area: 1 / 1; transition: opacity .14s var(--ease) }
+.prompt-text p[inert] { opacity: 0; visibility: hidden }
+.prompt-line svg { color: var(--blue); align-self: flex-start; margin-top: 5px }
+.prompt-tools { padding-top: 4px; color: var(--muted) }
+.faq { align-items: start; border-block: 1px solid var(--rule); padding-block: clamp(78px,8vw,118px) }
+.qa { margin-top: -13px }
+.qa details+details { border-top: 1px solid var(--rule) }
+.qa summary { list-style: none; display: flex; gap: 18px; align-items: center; justify-content: space-between; font-weight: 480; padding: 24px 0; font-size: clamp(17px,1.45vw,21px); letter-spacing: -.022em; color: #e6e9f1 }
+summary::-webkit-details-marker { display: none }
+.qa summary svg { color: var(--secondary); transition: transform .22s var(--ease) }
+.qa [open] summary svg { transform: rotate(45deg) }
+.qa p { color: var(--secondary); line-height: 1.62; font-size: 17px; padding: 0 35px 24px 0; max-width: 70ch; animation: label-in .2s var(--ease) }
+.qa p a { color: var(--blue); text-decoration: underline; text-underline-offset: .16em }
+.install { align-items: start }
+.install h2 { font-size: clamp(38px, 4.2vw, 62px) }
+.install p { max-width: 23em }
+.install .installer { margin-top: -8px }
+.agent-story { align-items: start }
+.prompt-sample { margin-top: -8px }
+.method-options { display: grid; grid-template-columns: minmax(0,1fr); margin-top: 23px }
+.method-details { grid-area: 1 / 1; min-width: 0 }
+.method-details[inert] { visibility: hidden }
+.method-details p { max-width: 34em; font-size: 16px; line-height: 1.5; color: var(--secondary); text-wrap: pretty }
+.command, .download-file { display: flex; align-items: center; justify-content: space-between; background: #14161c; border: 1px solid #333742; padding: 14px 10px 14px 18px; border-radius: 10px; margin-top: 22px; color: var(--ink); gap: 18px; min-height: 82px }
+.command code { min-width: 0; font-size: 14px; user-select: all; overflow-wrap: anywhere; line-height: 1.55 }
+.copy-action { position: relative; display: grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; color: #c1c6d2; border-radius: 7px }
+.copy-action::after { content: ''; position: absolute; inset: -3px }
+.copy-action svg { grid-area: 1 / 1; transition: transform 250ms var(--ease), opacity 150ms }
+.copy-action[data-state="copied"] svg:first-child, .copy-action:not([data-state="copied"]) svg:nth-child(2) { opacity: 0; transform: scale(.35) }
+.copy-action[data-state="copied"] { color: #abe4c9 }
+.copy-action span:not(:empty) { animation: label-in .18s var(--ease); position: absolute; right: 0; bottom: 98%; white-space: nowrap; background: #2a2e38; color: white; font-size: 13px; border-radius: 6px; padding: 4px 8px; z-index: 1 }
+.download-file { font-weight: 540; padding-right: 20px; justify-content: flex-start }
+.command .wrap-clause { display: inline-block; max-width: 100% }
+.download-file span { margin-left: auto; color: var(--muted); font-weight: 400 }
+.method-details .text-link { font-size: 15px; margin-top: 10px }
+.footer { display: flex; flex-wrap: wrap; align-items: center; gap: 26px; border-top: 1px solid var(--rule); padding: 32px 0 42px; color: var(--secondary); font-size: 14px }
+.footer a { display: flex; align-items: center; min-height: 40px }
+.footer a:first-child { margin-right: auto }
+.footer .brand { font-size: 26px }
+@media (hover: hover) and (pointer: fine) {
+  .key-surface:hover:not(:active) .physical-key { transform: translateY(-4px) translateZ(7px) }
+  .key-surface:hover:not(:active) .letter { transform: translateY(-9px) translateZ(10px) }
+  .text-link:hover svg:not(.lucide-search) { transform: translate(2px,-2px) }
+  .text-link:hover .lucide-search { transform: scale(1.12) }
+  .text-link:hover, .qa summary:hover, .prompt-switch button:hover,.chooser button:hover, .tiny-switch button:hover, .repo-name:hover { color: white }
+  .copy-action:hover, .download-file:hover { background-color: #222630 }
+  .tiny-action:hover { background: #cddbf1 }
+}
+@media (max-width: 1030px) {
+  .specimen { padding: 23px }
+  .feature-panel { padding: 19px; font-size: 14px }
+  .prompt-switch { gap: 18px }
+  .prompt-switch button, .chooser button { font-size: 14px }
+}
+@media (max-width: 860px) {
+  .feature-pair, .story-row, .faq, .install { grid-template-columns: 1fr; gap: 44px }
+  .feature-pair { gap: var(--section) }
+  .feature-slot .words { margin-bottom: 26px }
+  .feature-slot h2,.shortcut h2 { font-size: clamp(33px,7vw,50px) }
+  .words p { margin-top: 17px; max-width: 34em }
+  .key-surface { max-width: 450px; margin-inline: auto }
+  .shortcut { gap: 22px; margin-top: 0 }
+  .specimen { min-height: 340px; padding: 7% }
+  .feature-panel { padding: 24px; max-width: 480px; width: 100%; justify-self: center }
+  .prompt-line { min-height: 130px }
+  .qa summary { padding: 20px 0 }
+  .qa p { font-size: 16px; padding-right: 20px }
+  .install { gap: 34px }
+  .prompt-sample, .install .installer { margin-top: 0 }
+}
+@media (max-width: 540px) {
+  .specimen { border-radius: 14px; padding: 15px; min-height: 295px }
+  .feature-panel { padding: 16px; font-size: 13px; border-radius: 12px }
+  .scope-line, .tiny-switch button { font-size: 13px }
+  .select-box select { padding-right: 28px }
+  .tiny-switch, .select-box { width: 158px }
+  .tiny-switch button { padding: 7px 8px }
+  .diff-actions { font-size: 13px }
+  .destination { font-size: 12.5px }
+  .footer { gap: 15px; padding-block: 23px 34px; font-size: 13px; justify-content: space-between }
+  .footer a:first-child { flex-basis: 100%; padding-bottom: 10px }
+  .quick-popup .match { display: block; padding-right: 34px }
+  .quick-popup .agent-tags { align-items: flex-start; flex-direction: row; margin-top: 12px }
+  .quick-popup .copy-action { position: absolute; right: -5px; top: 11px }
+  .repo-name,.file-name { gap: 7px }
+  .command { padding-left: 13px; gap: 6px }
+  .command code { font-size: 13px }
+}
+@media (max-width: 365px) {
+  .shortcut h2 { font-size: 9vw }
+  .specimen { padding: 11px }
+  .select-box, .tiny-switch { width: 146px }
+  .diff-actions { gap: 6px; font-size: 12px }
+  .feature-panel { padding: 14px }
+  .tiny-switch button { padding-inline: 6px; font-size: 12px }
+  .prompt-switch { justify-content: space-between; gap: 9px }
+  .prompt-switch button { font-size: 13px }
+}
+/* Share both the copy and example rows, including when one title wraps. */
+@media (min-width: 861px) {
+  @supports (grid-template-rows: subgrid) {
+    .feature-pair { row-gap: 0 }
+    .feature-slot { display: grid; grid-row: span 2; grid-template-rows: subgrid }
+    .feature-slot .specimen { margin-top: 0 }
+  }
+}
+@media (max-width: 540px) {
+  .destination, .diff-actions { padding-top: 0; min-height: 38px }
+  .footer a { min-height: 44px }
+  .repo-name, .file-name { padding-bottom: 12px; min-height: 36px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .diff del, .diff ins, .diff ins span { transition: transform 240ms var(--ease), opacity 150ms, background-color 200ms, color 180ms }
+  .diff ins span { display: inline-block; white-space: pre }
+}
+.diff[data-applied=true] del { opacity: 0; transform: translateY(-5px); user-select: none }
+.diff[data-applied=true] ins { transform: translate(-2ch,calc(-1lh - 2px)); background-color: transparent; color: var(--ink) }
+.diff[data-applied=true] ins span { opacity: 0 }
+@supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+  .qa details { interpolate-size: allow-keywords }
+  .qa details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size 210ms var(--ease), content-visibility 210ms allow-discrete;
+  }
+  .qa details[open]::details-content { block-size: auto }
+}
+
+/* Keep confirmation visible inside clipped, independently scrollable results. */
+.match .copy-action span:not(:empty) { bottom: auto; top: 100% }
+.copy-action span { pointer-events: none }
+.copy-action[data-state="selected"] span { max-width: 210px; white-space: normal; width: max-content }
+@media (pointer: coarse) {
+  .tiny-switch button, .tiny-action, .select-box select { min-height: 42px }
+  .tiny-switch, .select-box { font-size: 16px }
+  .tiny-switch button { font-size: 13px }
+  .select-box select { padding-inline: 9px 24px }
+}

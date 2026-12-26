@@ -11,7 +11,7 @@
 
 See what’s installed in **Codex** and **Claude Code**. Search by task, switch projects, and review updates in one Mac app. Your skills stay in the folders your agents already use.
 
-**[Watch One Place (37s)](#one-place)** &nbsp;&nbsp; [Install on Mac](#run-on-your-mac) &nbsp;&nbsp; [Connect your agent](./docs/guide.md#agent-setup) &nbsp;&nbsp; [Read the guide](./docs/guide.md)
+**[Website](https://optimelv.github.io/relay/)** &nbsp;&nbsp; [Watch One Place (37s)](#one-place) &nbsp;&nbsp; [Install on Mac](#run-on-your-mac) &nbsp;&nbsp; [Connect your agent](./docs/guide.md#agent-setup) &nbsp;&nbsp; [Read the guide](./docs/guide.md)
 
 <p>
 <picture>

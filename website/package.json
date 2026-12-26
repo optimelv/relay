@@ -1,0 +1,12 @@
+{
+  "name": "relay-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit -p tsconfig.json && vite build && vite build --ssr prerender.tsx --outDir node_modules/.vite/ssr && node node_modules/.vite/ssr/prerender.js",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node smoke.mjs",
+    "test:live": "node smoke.mjs --live"
+  }
+}
